@@ -1,5 +1,6 @@
 #[cfg(target_os="macos")]
 pub mod macos;
+pub mod i18n;
 pub mod agent;
 pub mod capture;
 pub mod cdp;

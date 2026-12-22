@@ -23,6 +23,7 @@ struct Bridge {
                 _ = CGRequestScreenCaptureAccess()
                 _ = CGRequestListenEventAccess()
                 emit(NSNull())
+            case "languages_ui": emit(Locale.preferredLanguages)
             case "permissions":
                 emit(["accessibility":AXIsProcessTrusted(),"screen":CGPreflightScreenCaptureAccess(),
                       "input":CGPreflightListenEventAccess(),"microphone":AVCaptureDevice.authorizationStatus(for:.audio) == .authorized])
@@ -60,14 +61,14 @@ struct Bridge {
                     let alert = NSAlert()
                     alert.messageText = d.s("title")
                     alert.informativeText = d.s("message")
-                    alert.addButton(withTitle:"取消")
-                    alert.addButton(withTitle:"允许")
+                    alert.addButton(withTitle:d.s("cancel"))
+                    alert.addButton(withTitle:d.s("allow"))
                     alert.window.level = .floating
                     NSApp.activate(ignoringOtherApps:true)
                     emit(alert.runModal() == .alertSecondButtonReturn)
                 case "overlay": overlay(d)
                 case "guard": try emergency(d)
-                case "bar","wait": try commandBar(d.s("hotkey"),once:op == "wait")
+                case "bar","wait": try commandBar(d.s("hotkey"),once:op == "wait",labels:d["labels"] as? [String] ?? [])
                 default: throw Failure.invalid
                 }
             }

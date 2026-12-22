@@ -1,6 +1,7 @@
 use crate::capture::{list_display_outputs, ScreenCapturer};
 use crate::config::AppConfig;
 use crate::dpi;
+use crate::i18n as ui;
 use crate::ocr;
 #[cfg(windows)]
 use crate::overlay::parse_hotkey_spec;
@@ -13,27 +14,41 @@ use std::time::Duration;
 /// `aerodive doctor` 一键全项体检：1 秒排查所有 Windows 桌面 Agent 高频环境坑
 pub async fn run_doctor(cfg: &AppConfig) {
     println!("================================================");
-    println!("       AeroDive v{} 环境一键全项体检报告", env!("CARGO_PKG_VERSION"));
+    println!(
+        "AeroDive v{} · {} [{}]",
+        env!("CARGO_PKG_VERSION"),
+        ui::CHECK.get(),
+        ui::current().tag()
+    );
     println!("================================================\n");
 
     // 1. DPI 与多显示器布局
     let geom = dpi::get_screen_geometry();
     let displays = list_display_outputs();
     println!(
-        "[OK]   虚拟桌面与 DPI : {}x{} @ ({},{}) | 主屏 {}x{} | DPI={} | 检测到 {} 块显示器",
+        "[OK] {}: {}x{} @ ({},{}) | {} {}x{} | DPI={} | {}: {}",
+        ui::DESKTOP.get(),
         geom.virtual_rect.width,
         geom.virtual_rect.height,
         geom.virtual_rect.x,
         geom.virtual_rect.y,
+        ui::PRIMARY.get(),
         geom.primary_rect.width,
         geom.primary_rect.height,
         geom.dpi_x,
+        ui::SCREEN.get(),
         displays.len()
     );
     for (idx, d) in displays.iter().enumerate() {
         println!(
-            "         └─ 显示器 #{idx} (GPU#{}, Out#{}): {}x{} @ ({},{})",
-            d.adapter_index, d.output_index, d.rect.width, d.rect.height, d.rect.x, d.rect.y
+            "   └─ {} #{idx} (GPU#{}, Out#{}): {}x{} @ ({},{})",
+            ui::SCREEN.get(),
+            d.adapter_index,
+            d.output_index,
+            d.rect.width,
+            d.rect.height,
+            d.rect.x,
+            d.rect.y
         );
     }
 
@@ -42,7 +57,8 @@ pub async fn run_doctor(cfg: &AppConfig) {
     match cap.capture_raw() {
         Ok(frame) => {
             println!(
-                "[OK]   抓屏引擎测试   : backend={} | {}x{} | 耗时 {} ms",
+                "[OK] {}: backend={} | {}x{} | {} ms",
+                ui::CAPTURE.get(),
                 frame.backend,
                 frame.image.width(),
                 frame.image.height(),
@@ -50,32 +66,32 @@ pub async fn run_doctor(cfg: &AppConfig) {
             );
         }
         Err(err) => {
-            println!("[FAIL] 抓屏引擎测试   : {err}");
+            println!("[FAIL] {}: {err}", ui::CAPTURE.get());
         }
     }
 
     // 3. 进程权限与 UIPI 状态
     #[cfg(windows)]
     {
-    let elevated = uia::is_current_process_elevated();
-    if elevated {
-        println!("[OK]   进程权限/UIPI  : 当前为管理员权限（可操作提权窗口，注意控制风险）");
-    } else {
-        println!("[OK]   进程权限/UIPI  : 当前为标准用户权限（遇到管理员提权窗口将自动触发 UIPI 保护提示，不会死循环）");
-    }
-
+        let elevated = uia::is_current_process_elevated();
+        if elevated {
+            println!("[WARN] {}", ui::ADMIN.get());
+        } else {
+            println!("[OK] {}", ui::STANDARD.get());
+        }
     }
     // 4. WinRT 原生离线中文 OCR
     let langs = ocr::list_available_ocr_languages();
     if langs.is_empty() {
-        println!("[WARN] 系统离线 OCR : 未检测到系统可用的 OCR 语言包");
+        println!("[WARN] {}", ui::NO_OCR.get());
     } else {
         let has_zh = langs.iter().any(|l| l.to_lowercase().contains("zh"));
         let tag = if has_zh { "[OK]  " } else { "[WARN]" };
         println!(
-            "{tag} 系统离线 OCR : 已就绪 ({} 个语言包: {}) | 当前模式={}",
+            "{tag} OCR ({}): {} | {}={}",
             langs.len(),
             langs.join(", "),
+            ui::MODE.get(),
             cfg.capture.ocr_mode
         );
     }
@@ -83,41 +99,51 @@ pub async fn run_doctor(cfg: &AppConfig) {
     // 5. 麦克风 WASAPI 探测
     #[cfg(windows)]
     {
-    let host = cpal::default_host();
-    match host.default_input_device() {
-        Some(dev) => {
-            let name = dev.name().unwrap_or_else(|_| "默认麦克风".into());
-            let fmt = dev
-                .default_input_config()
-                .map(|c| format!("{}Hz {}ch", c.sample_rate().0, c.channels()))
-                .unwrap_or_else(|_| "未知格式".into());
-            println!("[OK]   麦克风输入设备 : {name} ({fmt}) | 语音模式={}", cfg.voice.mode);
-        }
-        None => {
-            println!("[WARN] 麦克风输入设备 : 未检测到麦克风（不影响文字/MCP操控）");
+        let host = cpal::default_host();
+        match host.default_input_device() {
+            Some(dev) => {
+                let name = dev.name().unwrap_or_else(|_| ui::MIC.get().into());
+                let fmt = dev
+                    .default_input_config()
+                    .map(|c| format!("{}Hz {}ch", c.sample_rate().0, c.channels()))
+                    .unwrap_or_else(|_| "?".into());
+                println!(
+                    "[OK] {}: {name} ({fmt}) | {}={}",
+                    ui::MIC.get(),
+                    ui::VOICE.get(),
+                    cfg.voice.mode
+                );
+            }
+            None => {
+                println!("[WARN] {}", ui::NO_MIC.get());
+            }
         }
     }
-
-    }
-    #[cfg(target_os="macos")]
-    println!("macOS permissions: {:?}",crate::macos::call::<serde_json::Value>("permissions",serde_json::json!({})));
+    #[cfg(target_os = "macos")]
+    println!(
+        "macOS permissions: {:?}",
+        crate::macos::call::<serde_json::Value>("permissions", serde_json::json!({}))
+    );
     // 6. 全局唤醒热键冲突探测
     #[cfg(windows)]
     {
-    let hk = &cfg.overlay.hotkey;
-    match probe_hotkey_available(hk) {
-        Ok(()) => println!("[OK]   全局唤醒热键   : {hk} 可用，未被其他软件抢占"),
-        Err(err) => println!("[WARN] 全局唤醒热键   : {hk} 已被占用 ({err})，建议在 aerodive.toml 修改 overlay.hotkey"),
-    }
-
+        let hk = &cfg.overlay.hotkey;
+        match probe_hotkey_available(hk) {
+            Ok(()) => println!("[OK] {}: {hk}", ui::KEY.get()),
+            Err(err) => println!(
+                "[WARN] {}: {hk} ({err}) · aerodive.toml → overlay.hotkey",
+                ui::KEY.get()
+            ),
+        }
     }
     // 7. 安全策略、隐私盾、自定义规则与预算熔断
     match cfg.validate_policy() {
-        Ok(()) => println!("[OK]   模型合规策略   : 通过（已全面禁止 Claude / Anthropic 协议与模型）"),
-        Err(err) => println!("[FAIL] 模型合规策略   : {err}"),
+        Ok(()) => println!("[OK] {}", ui::POLICY.get()),
+        Err(err) => println!("[FAIL] {}: {err}", ui::POLICY.get()),
     }
     println!(
-        "[OK]   隐私盾与防风控 : 已监控 {} 个敏感窗口关键字 | {} 个慢速节流软件 ({}ms) | 熔断上限 {}s / {}次API",
+        "[OK] {}: {} / {} ({}ms) / {}s / {} API",
+        ui::LIMITS.get(),
         cfg.safety.blocked_windows.len(),
         cfg.safety.slow_apps.len(),
         cfg.safety.slow_app_delay_ms,
@@ -125,16 +151,16 @@ pub async fn run_doctor(cfg: &AppConfig) {
         cfg.general.max_api_calls_per_run
     );
     if let Some(Err((path, err))) = cfg.check_custom_instructions_file() {
-        println!(
-            "[WARN] 自定义持久规则 : 规则文件读取失败 ({}): {err}",
-            path.display()
-        );
+        println!("[WARN] {} ({}): {err}", ui::RULES.get(), path.display());
     } else {
         let custom_len = cfg.resolved_custom_instructions().chars().count();
         if custom_len > 0 {
-            println!("[OK]   自定义持久规则 : 已加载 ({custom_len} 字符)");
+            println!("[OK] {}: {custom_len}", ui::RULES.get());
         } else {
-            println!("[INFO] 自定义持久规则 : 未配置（可在 aerodive.toml 的 custom_instructions 中写入个人规矩）");
+            println!(
+                "[INFO] {}: — (aerodive.toml → custom_instructions)",
+                ui::RULES.get()
+            );
         }
     }
 
@@ -143,7 +169,8 @@ pub async fn run_doctor(cfg: &AppConfig) {
     let is_local = cfg.planner.is_local_endpoint();
     if has_key || is_local {
         println!(
-            "[OK]   主大脑配置     : {}:{} (备线 {} 条, base={})",
+            "[OK] {}: {}:{} (fallback={}, base={})",
+            ui::HELP_MODEL.get(),
             cfg.planner.provider,
             cfg.planner.model,
             cfg.planner_fallback.len(),
@@ -151,7 +178,8 @@ pub async fn run_doctor(cfg: &AppConfig) {
         );
     } else {
         println!(
-            "[WARN] 主大脑配置     : {}:{} 尚未检测到 API Key（请写入 aerodive.toml 或设置对应环境变量）",
+            "[WARN] {}: {}:{} (aerodive.toml)",
+            ui::NO_KEY.get(),
             cfg.planner.provider,
             cfg.planner.model
         );
@@ -168,9 +196,9 @@ pub async fn run_doctor(cfg: &AppConfig) {
             .map(|r| r.status().is_success())
             .unwrap_or(false);
         if ok {
-            println!("[OK]   本地 Ollama    : 在线 ({ping_url})");
+            println!("[OK] Ollama ({ping_url})");
         } else {
-            println!("[WARN] 本地 Ollama    : 未连接 ({ping_url})，请先启动 `ollama serve`");
+            println!("[WARN] Ollama ({ping_url}) → ollama serve");
         }
     }
 
@@ -184,15 +212,18 @@ pub async fn run_doctor(cfg: &AppConfig) {
             .map(|r| r.status().is_success())
             .unwrap_or(false);
         if ok {
-            println!("[OK]   浏览器 CDP     : 端口 {} 在线，可 0.2s 降维操控网页", cfg.general.cdp_port);
+            println!("[OK] CDP :{}", cfg.general.cdp_port);
         } else {
-            println!("[WARN] 浏览器 CDP     : 端口 {} 未监听（可运行 `aerodive launch-browser --port {}`）", cfg.general.cdp_port, cfg.general.cdp_port);
+            println!(
+                "[WARN] CDP :{} → aerodive launch-browser --port {}",
+                cfg.general.cdp_port, cfg.general.cdp_port
+            );
         }
     } else {
-        println!("[INFO] 浏览器 CDP     : 当前按需关闭 (cdp_port=0)");
+        println!("[INFO] CDP: off (cdp_port=0)");
     }
 
-    println!("\n体检结束。运行 `aerodive inspect` 可实测当前前景窗口感知，运行 `aerodive app` 启动常驻指挥条。");
+    println!("{}: aerodive inspect · aerodive app", ui::NEXT.get());
 }
 
 #[cfg(windows)]

@@ -4,6 +4,8 @@
 # ZHIPU_API_KEY / MOONSHOT_API_KEY / ARK_API_KEY / SILICONFLOW_API_KEY / OPENROUTER_API_KEY / XAI_API_KEY / AERODIVE_API_KEY
 
 [general]
+# Interface language: auto | zh-CN | zh-TW | en | ja | ko
+language = "auto"
 # 运行模式:
 #   "drive"      -> 全自动执行，仅高危拦截
 #   "background" -> 严格后台静默模式：仅使用 UIA COM/CDP/非抢焦点操作，不支持时明确报错绝不偷动物理鼠标
@@ -144,7 +146,8 @@ mode = "local_http"
 # 本地 ASR 服务地址（兼容 /v1/audio/transcriptions 或 /asr multipart 上传）
 endpoint = "http://127.0.0.1:8080/v1/audio/transcriptions"
 model = "whisper-1"
-language = "zh"
+# ASR language. auto follows the UI. Existing explicit language codes are preserved.
+language = "auto"
 api_key = ""
 # VAD 动态语音检测参数
 vad_rms_threshold = 0.018

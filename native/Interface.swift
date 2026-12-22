@@ -36,7 +36,7 @@ final class Panel: NSPanel {
 final class CommandBar: NSObject, NSWindowDelegate {
     let panel = Panel(contentRect:NSRect(x:0,y:0,width:760,height:50),styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
     let field = NSTextField(frame:NSRect(x:10,y:10,width:420,height:30))
-    override init() {
+    init(labels:[String]) {
         super.init()
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary]
@@ -47,7 +47,7 @@ final class CommandBar: NSObject, NSWindowDelegate {
         field.target = self
         field.action = #selector(submit)
         panel.contentView?.addSubview(field)
-        for (i,title) in ["执行","语音","模式","急停","退出"].enumerated() {
+        for (i,title) in labels.enumerated() {
             let button = NSButton(title:title,target:self,action:#selector(tap(_:)))
             button.tag = i
             button.frame = NSRect(x:435+64*i,y:9,width:64,height:32)
@@ -79,10 +79,11 @@ final class CommandBar: NSObject, NSWindowDelegate {
     }
     func windowDidResignKey(_ notification:Notification) { hide() }
 }
-func commandBar(_ spec:String,once:Bool) throws {
+func commandBar(_ spec:String,once:Bool,labels:[String]) throws {
     guard AXIsProcessTrusted(), CGPreflightListenEventAccess() else { throw Failure.denied }
     let (code,flags) = try chord(spec.components(separatedBy:"+"))
-    let bar = CommandBar()
+    guard once || labels.count == 5 else { throw Failure.invalid }
+    let bar = CommandBar(labels:labels)
     let hit: (NSEvent)->Bool = { event in
         let mods: CGEventFlags = [.maskControl,.maskShift,.maskAlternate,.maskCommand]
         guard !event.isARepeat,event.keyCode == code,

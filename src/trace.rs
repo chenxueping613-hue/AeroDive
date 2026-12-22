@@ -1,3 +1,4 @@
+use crate::i18n as ui;
 use crate::types::{RunReport, StepRecord};
 use anyhow::Result;
 use base64::Engine;
@@ -160,11 +161,11 @@ fn render_replay_html(report: &RunReport, frames: &[FrameMeta]) -> String {
         "#ffab40"
     };
     let badge_text = if report.aborted {
-        "ABORTED · 已急停"
+        ui::ABORT.get()
     } else if report.success {
-        "SUCCESS · 已完成"
+        ui::FINISHED.get()
     } else {
-        "STOPPED · 未完成"
+        ui::INCOMPLETE.get()
     };
 
     let mut cards = String::new();
@@ -182,28 +183,32 @@ fn render_replay_html(report: &RunReport, frames: &[FrameMeta]) -> String {
                 frame.step
             )
         } else {
-            r#"<div class="no-img">Tier-0 / 无视觉截图步骤</div>"#.to_string()
+            format!(r#"<div class="no-img">Tier-0 / {}</div>"#,ui::NO_IMAGE.get())
         };
         cards.push_str(&format!(
             r#"<section class="step-card" data-step="{step}">
   <div class="step-head">
-    <span class="step-num">STEP {step}</span>
+    <span class="step-num">{step_label} {step}</span>
     <span class="step-ms">{ms} ms</span>
   </div>
   <div class="step-body">
     <div class="img-wrap">{img_html}</div>
     <div class="meta">
-      <div class="label">大脑思路</div>
+      <div class="label">{reason_label}</div>
       <div class="thought">{thought}</div>
-      <div class="label">执行结果</div>
+      <div class="label">{result_label}</div>
       <div class="outcome">{outcome}</div>
       <details>
-        <summary>查看动作 JSON</summary>
+        <summary>{action_label} JSON</summary>
         <pre>{actions}</pre>
       </details>
     </div>
   </div>
 </section>"#,
+            step_label=ui::STEPS.get(),
+            reason_label=ui::REASON.get(),
+            result_label=ui::RESULT.get(),
+            action_label=ui::ACTION.get(),
             step = frame.step,
             ms = frame.ms,
             thought = html_escape(&frame.thought),
@@ -214,11 +219,11 @@ fn render_replay_html(report: &RunReport, frames: &[FrameMeta]) -> String {
 
     format!(
         r#"<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="{lang}">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>AeroDive 回放 — {goal}</title>
+<title>AeroDive {replay_label} — {goal}</title>
 <style>
   :root {{ --bg:#0d1117; --card:#161b22; --border:#2b3240; --fg:#e6edf3; --muted:#8b949e; --accent:#00d2ff; }}
   * {{ box-sizing: border-box; }}
@@ -251,15 +256,15 @@ fn render_replay_html(report: &RunReport, frames: &[FrameMeta]) -> String {
 <body>
 <header>
   <div>
-    <h1>AeroDive v0.4 轨迹回放 · {goal}</h1>
-    <div class="sub">总耗时: {total_ms} ms · 共 {step_count} 步 · Tier-0: {tier0} · 摘要: {summary}</div>
+    <h1>AeroDive v0.4.1 {replay_label} · {goal}</h1>
+    <div class="sub">{time_label}: {total_ms} ms · {steps}: {step_count} · Tier-0: {tier0} · {summary_label}: {summary}</div>
   </div>
   <span class="badge">{badge_text}</span>
 </header>
 <div class="controls">
-  <button onclick="playToggle()" id="playBtn">▶ 自动播放</button>
-  <button onclick="jump(-1)">◀ 上一步</button>
-  <button onclick="jump(1)">下一步 ▶</button>
+  <button onclick="playToggle()" id="playBtn">▶ {play_label}</button>
+  <button onclick="jump(-1)">◀ {prev_label}</button>
+  <button onclick="jump(1)">{next_label} ▶</button>
   <span class="sub" id="counter"></span>
 </div>
 <main id="timeline">{cards}</main>
@@ -271,13 +276,13 @@ fn render_replay_html(report: &RunReport, frames: &[FrameMeta]) -> String {
     cur = Math.max(0, Math.min(cards.length - 1, i));
     cards.forEach((c, idx) => c.classList.toggle('active', idx === cur));
     cards[cur].scrollIntoView({{ behavior: 'smooth', block: 'center' }});
-    document.getElementById('counter').textContent = `当前聚焦: 第 ${{cur+1}} / ${{cards.length}} 步`;
+    document.getElementById('counter').textContent = `{steps}: ${{cur+1}} / ${{cards.length}}`;
   }}
   function jump(d) {{ show(cur + d); }}
   function playToggle() {{
     const btn = document.getElementById('playBtn');
-    if (timer) {{ clearInterval(timer); timer = null; btn.textContent = '▶ 自动播放'; return; }}
-    btn.textContent = '⏸ 暂停播放';
+    if (timer) {{ clearInterval(timer); timer = null; btn.textContent = '▶ {play_label}'; return; }}
+    btn.textContent = '⏸ {pause_label}';
     timer = setInterval(() => {{
       if (cur + 1 >= cards.length) {{ playToggle(); return; }}
       show(cur + 1);
@@ -287,6 +292,15 @@ fn render_replay_html(report: &RunReport, frames: &[FrameMeta]) -> String {
 </script>
 </body>
 </html>"#,
+        lang=ui::current().tag(),
+        steps=ui::STEPS.get(),
+        replay_label=ui::REPLAY.get(),
+        time_label=ui::TIME.get(),
+        summary_label=ui::SUMMARY.get(),
+        next_label=ui::NEXT.get(),
+        prev_label=ui::PREV.get(),
+        play_label=ui::PLAY.get(),
+        pause_label=ui::PAUSE.get(),
         goal = html_escape(&report.goal),
         total_ms = report.total_ms,
         step_count = report.steps.len(),

@@ -51,7 +51,7 @@ pub fn build_system_prompt(
     #[cfg(target_os="macos")]
     let custom_block = "\0";
     let prompt=format!(
-        r#"你是 AeroDive v0.4，一个运行在 Windows 上的超低延迟原生桌面控制智能体。
+        r#"你是 AeroDive v0.4.1，一个运行在 Windows 上的超低延迟原生桌面控制智能体。
 你的任务是根据用户目标、实时纠偏指令、当前带 Set-of-Mark (SoM) 彩色编号框的桌面截图、以及 Windows UIA + WinRT 中文 OCR 融合控件清单，输出严格合法的 JSON 决策。
 
 ### 安全隔离铁律（防视觉间接提示词注入）
@@ -98,7 +98,7 @@ pub fn build_system_prompt(
     #[cfg(target_os="macos")]
     let prompt=prompt.replace("Windows UIA + WinRT","Accessibility + Vision").replace("Windows","macOS").replace("PowerShell","zsh").replace("WinRT","Vision").replace("UIA COM","Accessibility").replace("ctrl","cmd").replace("\0",&original_custom)
         + "\nmacOS: use cmd shortcuts. Launch only app names or HTTP(S), without arguments.";
-    prompt
+    format!("{prompt}\nWrite user-facing status_label, thought, summary, question and highlight labels in {}. Keep JSON keys, action names, identifiers, exact UI labels and user-provided text unchanged.",crate::i18n::current().name())
 }
 
 pub fn build_user_prompt(

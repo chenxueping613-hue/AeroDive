@@ -4,6 +4,7 @@ use aerodive::config::AppConfig;
 use aerodive::doctor;
 use aerodive::dpi;
 use aerodive::guard::{install_kill_switch, AbortSignal};
+use aerodive::i18n as ui;
 use aerodive::mcp;
 use aerodive::overlay::{
     spawn_interactive_command_bar_with_handler, wait_for_hotkey, CommandBarEvent, NativeOverlay,
@@ -25,34 +26,35 @@ use tracing_subscriber::EnvFilter;
 #[command(
     name = "aerodive",
     version,
-    about = "AeroDive — Windows / macOS native desktop AI agent"
+    about = ui::ABOUT.get()
 )]
 struct Cli {
-    /// 指定配置文件路径（默认读取当前目录 aerodive.toml）
+    #[arg(help = ui::HELP_CONFIG.get())]
     #[arg(short, long, global = true)]
     config: Option<PathBuf>,
 
-    /// 覆写运行模式: drive | background | approve | guide
+    #[arg(help = ui::HELP_MODE.get())]
     #[arg(short, long, global = true)]
     mode: Option<CliMode>,
 
-    /// 覆写主大脑后端（全面禁止 Claude/Anthropic，其他任意模型均可，如 openai | gemini | qwen | deepseek | zhipu | kimi | doubao | openrouter | ollama | lmstudio | vllm | custom）
+    #[arg(help = ui::HELP_PROVIDER.get())]
     #[arg(long, global = true)]
     provider: Option<String>,
 
-    /// 覆写主大脑模型名称
+    #[arg(help = ui::HELP_MODEL.get())]
     #[arg(long, global = true)]
     model: Option<String>,
 
-    /// 覆写 系统 OCR 模式: auto | always | off
+    #[arg(help = ui::HELP_OCR.get())]
     #[arg(long, global = true)]
     ocr: Option<String>,
 
-    /// 关闭桌面透明悬浮层
+    #[arg(help = ui::HELP_HIDE.get())]
     #[arg(long, global = true)]
     no_overlay: bool,
 
-    /// 可选子命令；省略子命令（例如直接双击 exe）默认启动常驻桌面指挥官模式 `app`
+    #[arg(long,global=true,help=ui::HELP_LANG.get(),value_name="auto|zh-CN|zh-TW|en|ja|ko")]
+    lang: Option<String>,
     #[command(subcommand)]
     command: Option<Commands>,
 }
@@ -78,57 +80,57 @@ impl From<CliMode> for RunMode {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// 一键全项体检：排查多屏、系统权限、离线 中文 OCR 语言包、麦克风、热键冲突与模型配置
+    #[command(about = ui::HELP_DOCTOR.get())]
     Doctor,
-    /// 启动常驻桌面指挥官模式（原生顶部悬浮指挥条 + 全局热键随处呼出 + 任务中途实时插嘴纠偏 + 一键语音/急停）
+    #[command(about = ui::HELP_APP.get())]
     App,
-    /// 生成带中文注释的 aerodive.toml 配置文件
+    #[command(about = ui::HELP_INIT.get())]
     Init {
         #[arg(default_value = "aerodive.toml")]
         path: PathBuf,
         #[arg(short, long)]
         force: bool,
     },
-    /// 实测当前桌面的 原生抓屏、DPI、辅助功能控件树 + 系统 中文 OCR 混合感知与 SoM 标注渲染
+    #[command(about = ui::HELP_INSPECT.get())]
     Inspect {
-        /// 将带 SoM 编号框的截图保存到指定路径（例如 preview.jpg）
+        #[arg(help = ui::HELP_SAVE.get())]
         #[arg(short, long)]
         save: Option<PathBuf>,
-        /// 以 JSON 格式输出完整控件与 OCR 清单
+        #[arg(help = ui::HELP_JSON.get())]
         #[arg(long)]
         json: bool,
     },
-    /// 执行一条高层自然语言桌面任务（结束后自动生成 runs/<时间>/replay.html 离线回放报告）
+    #[command(about = ui::HELP_RUN.get())]
     Run {
-        /// 自然语言指令，例如 "打开记事本" 或 "在浏览器里搜索 Rust 教程"
+        #[arg(help = ui::HELP_GOAL.get())]
         goal: String,
     },
-    /// 启动交互式持续对话桌面控制终端
+    #[command(about = ui::HELP_CHAT.get())]
     Chat,
-    /// 启动中文/英文语音控制（支持 VAD 自动起止与 Alt+Space 热键循环唤醒）
+    #[command(about = ui::HELP_VOICE.get())]
     Voice {
-        /// 循环监听模式（每次按下 Alt+Space 唤醒录音并执行）
+        #[arg(help = ui::HELP_LOOP.get())]
         #[arg(long)]
         hotkey_loop: bool,
-        /// 单次录音最长等待秒数
+        #[arg(help = ui::HELP_WAIT.get())]
         #[arg(long, default_value_t = 12)]
         max_wait_secs: u64,
     },
-    /// 一键启动带独立调试配置的 Edge / Chrome，用于解锁 0.2 秒浏览器 CDP 降维操控
+    #[command(about = ui::HELP_BROWSER.get())]
     LaunchBrowser {
         #[arg(long, default_value_t = 9222)]
         port: u16,
         #[arg(long)]
         url: Option<String>,
     },
-    /// 启动标准 MCP Server (JSON-RPC 2.0 over stdio，含 11 个桌面/CDP/实时纠偏工具)
+    #[command(about = ui::HELP_MCP.get())]
     Mcp,
-    /// 管理或高速回放已自动沉淀的 Skill 记忆
+    #[command(about = ui::HELP_SKILLS.get())]
     Skills {
         #[command(subcommand)]
         action: SkillCmd,
     },
-    /// 演示 原生透明悬浮胶囊与全屏荧光高亮框（不操作键鼠）
+    #[command(about = ui::HELP_DEMO.get())]
     OverlayDemo {
         #[arg(long, default_value_t = 4)]
         secs: u64,
@@ -137,16 +139,38 @@ enum Commands {
 
 #[derive(Subcommand)]
 enum SkillCmd {
-    /// 列出全部已沉淀 Skill
+    #[command(about = ui::HELP_LIST.get())]
     List,
-    /// 按名称或 ID 高速回放一条 Skill
+    #[command(about = ui::HELP_PLAY.get())]
     Run { name: String },
 }
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    run_cli()
+        .await
+        .map_err(|err| anyhow!("{}", ui::error_message(&format!("{err:#}"))))
+}
+
+async fn run_cli() -> Result<()> {
     dpi::init_dpi_awareness();
-    let cli = Cli::parse();
+    // Resolve explicit language before clap constructs subcommands and help.
+    let args: Vec<_> = std::env::args_os().collect();
+    let mut iter = args.iter().skip(1);
+    let mut requested = None;
+    while let Some(a) = iter.next() {
+        if a == "--" {
+            break;
+        }
+        if a == "--lang" {
+            requested = iter.next().and_then(|s| s.to_str());
+        }
+        if let Some(tag) = a.to_str().and_then(|s| s.strip_prefix("--lang=")) {
+            requested = Some(tag);
+        }
+    }
+    ui::configure(requested, "auto")?;
+    let cli = Cli::parse_from(args);
 
     // 日志全部输出至 stderr，绝不污染 MCP 的 stdout JSON-RPC 流
     tracing_subscriber::fmt()
@@ -157,10 +181,10 @@ async fn main() -> Result<()> {
         .with_target(false)
         .init();
 
-    #[cfg(target_os="macos")]
+    #[cfg(target_os = "macos")]
     if cli.command.is_none() && std::env::current_dir()? == std::path::Path::new("/") {
-        let home=std::env::var_os("HOME").ok_or_else(||anyhow!("Missing HOME"))?;
-        let dir=PathBuf::from(home).join("Library/Application Support/AeroDive");
+        let home = std::env::var_os("HOME").ok_or_else(|| anyhow!("Missing HOME"))?;
+        let dir = PathBuf::from(home).join("Library/Application Support/AeroDive");
         std::fs::create_dir_all(&dir)?;
         std::env::set_current_dir(dir)?;
     }
@@ -168,14 +192,11 @@ async fn main() -> Result<()> {
 
     if let Commands::Init { path, force } = &cmd {
         if path.exists() && !force {
-            return Err(anyhow!(
-                "配置文件已存在: {}（如需覆盖请追加 --force）",
-                path.display()
-            ));
+            return Err(anyhow!("{}: {}", ui::EXISTS.get(), path.display()));
         }
         AppConfig::write_default_template(path)?;
-        println!("已生成配置模板: {}", path.display());
-        println!("请编辑该文件填入 API Key（或设置环境变量），然后运行 `aerodive inspect` 或双击启动 `aerodive app`！");
+        println!("{}: {}", ui::SAVED.get(), path.display());
+        println!("{}", ui::EDIT.get());
         return Ok(());
     }
 
@@ -186,6 +207,7 @@ async fn main() -> Result<()> {
     }
 
     let mut cfg = AppConfig::load_or_default(cli.config.as_deref())?;
+    ui::configure(cli.lang.as_deref(), &cfg.general.language)?;
     if let Some(m) = cli.mode {
         cfg.general.mode = m.into();
     }
@@ -236,21 +258,19 @@ async fn main() -> Result<()> {
                     let blocked_json = serde_json::json!({
                         "blocked_by_privacy_shield": true,
                         "matched_rule": hit,
-                        "message": format!("隐私盾拦截：同屏存在敏感窗口（命中规则: {hit}），已拒绝保存截图及导出控件清单"),
+                        "message":format!("{} ({hit})",ui::PRIVACY.get()),
                         "foreground_window": serde_json::Value::Null,
                         "elements": [],
                     });
                     println!("{}", serde_json::to_string_pretty(&blocked_json)?);
                     std::process::exit(2);
                 }
-                return Err(anyhow::anyhow!(
-                    "隐私盾拦截：同屏存在敏感窗口（命中规则: {hit}），已拒绝保存截图与输出控件清单"
-                ));
+                return Err(anyhow::anyhow!("{} ({hit})", ui::PRIVACY.get()));
             }
 
             if let Some(path) = save {
                 std::fs::write(&path, &snap.jpeg_bytes)?;
-                eprintln!("已保存带 SoM 编号标注的截图: {}", path.display());
+                eprintln!("{}: {}", ui::IMAGE.get(), path.display());
             }
 
             if json {
@@ -271,19 +291,21 @@ async fn main() -> Result<()> {
                 });
                 println!("{}", serde_json::to_string_pretty(&out)?);
             } else {
-                println!("=== AeroDive v0.4 桌面感知体检报告 ===");
+                println!("=== AeroDive {} ===", ui::HELP_INSPECT.get());
                 println!(
-                    "虚拟桌面: {}x{} @ ({},{}) | 主屏: {}x{} | DPI: {}",
+                    "{}: {}x{} @ ({},{}) | {}: {}x{} | DPI: {}",
+                    ui::DESKTOP.get(),
                     geom.virtual_rect.width,
                     geom.virtual_rect.height,
                     geom.virtual_rect.x,
                     geom.virtual_rect.y,
+                    ui::PRIMARY.get(),
                     geom.primary_rect.width,
                     geom.primary_rect.height,
                     geom.dpi_x
                 );
                 println!(
-                    "抓屏引擎: {} ({} ms, dirty_rects={}) | UIA: {} ms ({}项) | 系统 OCR: {} ms ({}项) | 压缩图: {}x{} ({} KB)",
+                    "{}: {} ({} ms, dirty_rects={}) | UIA: {} ms ({}) | OCR: {} ms ({}) | JPEG: {}x{} ({} KB)",ui::CAPTURE.get(),
                     snap.backend,
                     snap.capture_ms,
                     snap.dirty_rects,
@@ -296,12 +318,14 @@ async fn main() -> Result<()> {
                     snap.jpeg_bytes.len() / 1024
                 );
                 if let Some(ref win) = snap.foreground_window {
-                    println!("前景窗口: \"{}\" [{}]", win.title, win.class_name);
+                    println!(
+                        "{}: \"{}\" [{}]",
+                        ui::FOREGROUND.get(),
+                        win.title,
+                        win.class_name
+                    );
                 }
-                println!(
-                    "融合后可精准点击元素: 共 {} 个（前 25 个预览）",
-                    snap.elements.len()
-                );
+                println!("{}: {}", ui::ELEMENTS.get(), snap.elements.len());
                 for el in snap.elements.iter().take(25) {
                     println!("  {}", el.compact_line());
                 }
@@ -318,14 +342,17 @@ async fn main() -> Result<()> {
         Commands::Chat => {
             let overlay = NativeOverlay::start(cfg.overlay.enabled, cfg.general.mode);
             let mut agent = AeroDiveAgent::new(cfg, abort, overlay, true);
-            println!("=== AeroDive v0.4 交互控制台 ===");
+            println!("=== AeroDive v0.4.1 · {} ===", ui::HELP_CHAT.get());
             println!(
-                "主大脑: {} | 模式: {} | OCR: {} | 急停: 动鼠标或双击 Esc",
+                "{}: {} | {}: {} | OCR: {} | {}: Esc ×2",
+                ui::HELP_MODEL.get(),
                 agent.router.planner_summary(),
+                ui::MODE.get(),
                 agent.cfg.general.mode,
-                agent.cfg.capture.ocr_mode
+                agent.cfg.capture.ocr_mode,
+                ui::STOP.get()
             );
-            println!("命令: /mode <drive|background|approve|guide> | /windows | /skills | /voice | /quit\n");
+            println!("{}: /mode <drive|background|approve|guide> | /windows | /skills | /voice | /quit\n",ui::COMMANDS.get());
 
             let stdin = io::stdin();
             loop {
@@ -348,12 +375,12 @@ async fn main() -> Result<()> {
                         "background" => agent.cfg.general.mode = RunMode::Background,
                         "approve" => agent.cfg.general.mode = RunMode::Approve,
                         "guide" => agent.cfg.general.mode = RunMode::Guide,
-                        _ => println!("可选模式: drive | background | approve | guide"),
+                        _ => println!("{}: drive | background | approve | guide", ui::MODE.get()),
                     }
                     agent.overlay.set_status(
                         PillState::Idle,
                         agent.cfg.general.mode,
-                        format!("已切换至 {} 模式", agent.cfg.general.mode),
+                        ui::SWITCH.render(&[&ui::mode(agent.cfg.general.mode)]),
                     );
                     continue;
                 }
@@ -382,14 +409,16 @@ async fn main() -> Result<()> {
                 if input_line == "/skills" {
                     let list = agent.skills.list();
                     if list.is_empty() {
-                        println!("  (暂无已沉淀 Skill，成功运行多步任务后会自动保存)");
+                        println!("{}", ui::EMPTY.get());
                     } else {
                         for sk in list {
                             println!(
-                                "  [{}] {} ({} 步, 命中 {} 次)",
+                                "[{}] {} ({}: {}, {}: {})",
                                 sk.id,
                                 sk.name,
+                                ui::STEPS.get(),
                                 sk.steps.len(),
+                                ui::HITS.get(),
                                 sk.hit_count
                             );
                         }
@@ -398,18 +427,21 @@ async fn main() -> Result<()> {
                 }
 
                 let goal = if input_line == "/voice" {
-                    agent
-                        .overlay
-                        .set_status(PillState::Listening, agent.cfg.general.mode, "正在聆听语音...");
-                    println!("🎤 请开始说话（说完停顿自动识别）...");
+                    agent.overlay.set_status(
+                        PillState::Listening,
+                        agent.cfg.general.mode,
+                        ui::LISTEN.get(),
+                    );
+                    println!("🎤 {}", ui::LISTEN.get());
                     let vcfg = agent.cfg.voice.clone();
-                    let utt = tokio::task::spawn_blocking(move || voice::record_utterance_vad(&vcfg, 12))
-                        .await??;
+                    let utt =
+                        tokio::task::spawn_blocking(move || voice::record_utterance_vad(&vcfg, 12))
+                            .await??;
                     let snap_jpeg = capture_safe_voice_screenshot(&agent);
                     let text =
                         voice::transcribe_utterance(&agent.cfg.voice, &utt, snap_jpeg.as_deref())
                             .await?;
-                    println!("🗣️ 识别到指令: {text}");
+                    println!("{}: {text}", ui::COMMANDS.get());
                     text
                 } else {
                     input_line.to_string()
@@ -418,16 +450,22 @@ async fn main() -> Result<()> {
                 match agent.run_goal(&goal).await {
                     Ok(rep) => {
                         println!(
-                            "结果: success={} | tier0={} | skill={:?} | 耗时 {}ms\n摘要: {}",
-                            rep.success, rep.used_tier0, rep.used_skill, rep.total_ms, rep.summary
+                            "{}: success={} | tier0={} | skill={:?} | {}ms\n{}: {}",
+                            ui::RESULT.get(),
+                            rep.success,
+                            rep.used_tier0,
+                            rep.used_skill,
+                            rep.total_ms,
+                            ui::SUMMARY.get(),
+                            rep.summary
                         );
                         if let Some(ref html) = rep.replay_html {
-                            println!("电影级离线回放页: {html}");
+                            println!("{}: {html}", ui::REPLAY.get());
                         }
                         println!();
                     }
                     Err(err) => {
-                        println!("执行出错: {err}\n");
+                        println!("{}", ui::ERROR.render(&[&err]));
                     }
                 }
             }
@@ -442,29 +480,37 @@ async fn main() -> Result<()> {
             loop {
                 if hotkey_loop {
                     let hk = agent.cfg.overlay.hotkey.clone();
-                    println!("按 {hk} 唤醒语音操控（Ctrl+C 退出）...");
+                    println!("{} (Ctrl+C)", ui::VOICE_KEY.render(&[&hk]));
                     agent.overlay.set_status(
                         PillState::Idle,
                         agent.cfg.general.mode,
-                        format!("按 {hk} 唤醒语音"),
+                        ui::VOICE_KEY.render(&[&hk]),
                     );
                     tokio::task::spawn_blocking(move || wait_for_hotkey(&hk)).await??;
                 }
-                agent
-                    .overlay
-                    .set_status(PillState::Listening, agent.cfg.general.mode, "正在聆听...");
-                println!("🎤 正在聆听（说完停顿自动结束）...");
+                agent.overlay.set_status(
+                    PillState::Listening,
+                    agent.cfg.general.mode,
+                    ui::LISTEN.get(),
+                );
+                println!("🎤 {}", ui::LISTEN.get());
                 let vcfg = agent.cfg.voice.clone();
                 let utt = tokio::task::spawn_blocking(move || {
                     voice::record_utterance_vad(&vcfg, max_wait_secs)
                 })
                 .await??;
-                println!("录音完成 ({} ms)，正在转写 [{}]...", utt.duration_ms, agent.cfg.voice.mode);
+                println!(
+                    "{} ms · {} [{}]",
+                    utt.duration_ms,
+                    ui::TRANSCRIBE.get(),
+                    agent.cfg.voice.mode
+                );
 
                 let snap_jpeg = capture_safe_voice_screenshot(&agent);
                 let goal =
-                    voice::transcribe_utterance(&agent.cfg.voice, &utt, snap_jpeg.as_deref()).await?;
-                println!("🗣️ 指令: {goal}");
+                    voice::transcribe_utterance(&agent.cfg.voice, &utt, snap_jpeg.as_deref())
+                        .await?;
+                println!("{}: {goal}", ui::COMMANDS.get());
                 if !goal.trim().is_empty() {
                     let rep = agent.run_goal(&goal).await?;
                     println!("✅ {} ({} ms)", rep.summary, rep.total_ms);
@@ -484,15 +530,18 @@ async fn main() -> Result<()> {
                 let store = SkillStore::new(&cfg.general.skills_dir);
                 let list = store.list();
                 if list.is_empty() {
-                    println!("暂无已保存 Skill（目录: {}）", cfg.general.skills_dir.display());
+                    println!("{} ({})", ui::EMPTY.get(), cfg.general.skills_dir.display());
                 } else {
                     for sk in list {
                         println!(
-                            "[{}] {} | 触发: \"{}\" | {} 步 | 命中 {} 次",
+                            "[{}] {} | {}: \"{}\" | {}: {} | {}: {}",
                             sk.id,
                             sk.name,
+                            ui::TRIGGER.get(),
                             sk.trigger_goal,
+                            ui::STEPS.get(),
                             sk.steps.len(),
+                            ui::HITS.get(),
                             sk.hit_count
                         );
                     }
@@ -504,21 +553,19 @@ async fn main() -> Result<()> {
                 let mut sk = agent
                     .skills
                     .find_by_name_or_id(&name)
-                    .ok_or_else(|| anyhow!("未找到 Skill: {name}"))?;
-                let rep = agent.replay_skill(&mut sk, std::time::Instant::now()).await?;
+                    .ok_or_else(|| anyhow!("{}: {name}", ui::MISSING.get()))?;
+                let rep = agent
+                    .replay_skill(&mut sk, std::time::Instant::now())
+                    .await?;
                 println!("{}", serde_json::to_string_pretty(&rep)?);
             }
         },
 
         Commands::OverlayDemo { secs } => {
             let overlay = NativeOverlay::start(true, RunMode::Guide);
-            overlay.set_status(PillState::Guide, RunMode::Guide, "AeroDive v0.4 原生悬浮窗演示中");
-            overlay.highlight(
-                Rect::new(260, 180, 320, 140),
-                "荧光指引框 · 完全点击穿透",
-                secs * 1000,
-            );
-            println!("正在展示原生透明顶置悬浮胶囊与荧光指引框 ({secs} 秒)...");
+            overlay.set_status(PillState::Guide, RunMode::Guide, ui::DEMO.get());
+            overlay.highlight(Rect::new(260, 180, 320, 140), ui::DEMO.get(), secs * 1000);
+            println!("{} ({secs}s)", ui::DEMO.get());
             tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
         }
     }
@@ -539,9 +586,7 @@ fn capture_safe_voice_screenshot(agent: &AeroDiveAgent) -> Option<Vec<u8>> {
         &on_screen,
         &agent.cfg.safety.blocked_windows,
     ) {
-        tracing::warn!(
-            "隐私盾拦截：同屏存在敏感窗口（命中规则: {hit}），语音转写已自动省略屏幕截图外传"
-        );
+        tracing::warn!("{} ({hit})", ui::PRIVACY.get());
         return None;
     }
     Some(snap.jpeg_bytes)
@@ -557,7 +602,19 @@ struct BarRequest {
 fn is_stop_command(text: &str) -> bool {
     matches!(
         text.trim().to_lowercase().as_str(),
-        "停" | "停止" | "取消" | "stop" | "abort"
+        "停" | "停止"
+            | "取消"
+            | "急停"
+            | "中止"
+            | "キャンセル"
+            | "止めて"
+            | "정지"
+            | "중지"
+            | "취소"
+            | "멈춰"
+            | "stop"
+            | "cancel"
+            | "abort"
     )
 }
 
@@ -622,15 +679,15 @@ async fn run_desktop_app_daemon(mut cfg: AppConfig, abort: AbortSignal) -> Resul
         let _ = bar_tx.send(BarRequest::at_input(event, &bar_abort, &bar_steering));
     });
 
-    println!("=== AeroDive v0.4 常驻桌面指挥官已启动 ===");
-    println!("• 按 {hotkey} 随时呼出/收起顶部悬浮指挥条（输入指令回车即执行）");
-    println!("• 任务执行中途再按 {hotkey} 输入或点 [语音]/[模式]，可实时纠偏并即时切模式！");
-    println!("• 动鼠标或双击 Esc 或点 [急停] 按钮 10ms 立即刹停 | 点 [退出] 或 Ctrl+C 退出程序");
+    println!("{}", ui::START.get());
+    println!("{}", ui::TOGGLE.render(&[&hotkey]));
+    println!("{}", ui::STEER.render(&[&hotkey]));
+    println!("{}", ui::BRAKE.get());
 
     overlay.set_status(
         PillState::Idle,
         cfg.general.mode,
-        format!("按 {hotkey} 呼出指挥条 · 双击 Esc 急停"),
+        ui::BAR.render(&[&hotkey]),
     );
 
     while let Some(request) = rx.recv().await {
@@ -645,12 +702,12 @@ async fn run_desktop_app_daemon(mut cfg: AppConfig, abort: AbortSignal) -> Resul
         match event {
             CommandBarEvent::Quit => {
                 overlay.clear_highlight();
-                println!("收到指挥条退出指令，AeroDive 常驻桌面指挥官已安全退出。");
+                println!("{}", ui::EXIT.get());
                 break;
             }
             CommandBarEvent::Stop => {
                 overlay.clear_highlight();
-                overlay.set_status(PillState::Aborted, live_mode.get(), "已触发急停");
+                overlay.set_status(PillState::Aborted, live_mode.get(), ui::ABORT.get());
             }
             CommandBarEvent::CycleMode => {
                 let next_mode = match live_mode.get() {
@@ -662,9 +719,9 @@ async fn run_desktop_app_daemon(mut cfg: AppConfig, abort: AbortSignal) -> Resul
                 cfg.general.mode = next_mode;
                 live_mode.set(next_mode);
                 let label = if busy.load(Ordering::SeqCst) {
-                    format!("运行中已即时切换模式 -> {next_mode}")
+                    ui::LIVE_MODE.render(&[&ui::mode(next_mode)])
                 } else {
-                    format!("已切换模式 -> {next_mode}")
+                    ui::SWITCH.render(&[&ui::mode(next_mode)])
                 };
                 tracing::info!("{label}");
                 let state = if busy.load(Ordering::SeqCst) {
@@ -690,7 +747,7 @@ async fn run_desktop_app_daemon(mut cfg: AppConfig, abort: AbortSignal) -> Resul
                 let ov = overlay.clone();
                 let mode = live_mode.get();
                 let tx_voice = tx.clone();
-                ov.set_status(PillState::Listening, mode, "正在聆听语音指令...");
+                ov.set_status(PillState::Listening, mode, ui::LISTEN.get());
                 tokio::spawn(async move {
                     let rec_abort = voice_abort.clone();
                     // spawn_blocking 无法从外部强制取消，持有互斥权到麦克风真正释放。
@@ -705,7 +762,7 @@ async fn run_desktop_app_daemon(mut cfg: AppConfig, abort: AbortSignal) -> Resul
                         return;
                     }
                     let Ok((_guard, Ok(utt))) = rec else {
-                        ov.set_status(PillState::Idle, mode, "未检测到语音输入");
+                        ov.set_status(PillState::Idle, mode, ui::SILENT.get());
                         return;
                     };
                     let result = tokio::select! {
@@ -725,14 +782,12 @@ async fn run_desktop_app_daemon(mut cfg: AppConfig, abort: AbortSignal) -> Resul
                                 steer_cutoff: voice_steering.current_seq(),
                             });
                         }
-                        Ok(_) => ov.set_status(PillState::Idle, mode, "未识别到有效内容"),
+                        Ok(_) => ov.set_status(PillState::Idle, mode, ui::NO_TEXT.get()),
                         Err(e) => ov.set_status(
                             PillState::Idle,
                             mode,
-                            format!(
-                                "语音转写失败: {}",
-                                aerodive::types::truncate_str(&e.to_string(), 24)
-                            ),
+                            ui::TRANSCRIBE_FAIL
+                                .render(&[&aerodive::types::truncate_str(&e.to_string(), 24)]),
                         ),
                     }
                 });
@@ -740,7 +795,7 @@ async fn run_desktop_app_daemon(mut cfg: AppConfig, abort: AbortSignal) -> Resul
             CommandBarEvent::SubmitText(text) => {
                 if is_stop_command(&text) {
                     abort.trigger();
-                    overlay.set_status(PillState::Aborted, live_mode.get(), "已响应口令急停");
+                    overlay.set_status(PillState::Aborted, live_mode.get(), ui::ABORT.get());
                     continue;
                 }
 
@@ -750,10 +805,7 @@ async fn run_desktop_app_daemon(mut cfg: AppConfig, abort: AbortSignal) -> Resul
                     overlay.set_status(
                         PillState::Acting,
                         live_mode.get(),
-                        format!(
-                            "实时纠偏已注入: {}",
-                            aerodive::types::truncate_str(&text, 22)
-                        ),
+                        ui::STEERED.render(&[&aerodive::types::truncate_str(&text, 22)]),
                     );
                     continue;
                 };
@@ -786,24 +838,25 @@ async fn run_desktop_app_daemon(mut cfg: AppConfig, abort: AbortSignal) -> Resul
                     {
                         Ok(rep) => {
                             tracing::info!(
-                                "目标完成: success={} ({}ms) | {}",
+                                "{}: success={} ({}ms) | {}",
+                                ui::RESULT.get(),
                                 rep.success,
                                 rep.total_ms,
                                 rep.summary
                             );
                             if let Some(ref html) = rep.replay_html {
-                                tracing::info!("离线回放页: {html}");
+                                tracing::info!("{}: {html}", ui::REPLAY.get());
                             }
                         }
                         Err(err) => {
-                            tracing::error!("执行失败: {err}");
+                            tracing::error!("{}", ui::ERROR.render(&[&err]));
                             run_overlay.set_status(
                                 PillState::Aborted,
                                 run_live_mode.get(),
-                                format!(
-                                    "出错: {}",
-                                    aerodive::types::truncate_str(&err.to_string(), 26)
-                                ),
+                                ui::ERROR.render(&[&aerodive::types::truncate_str(
+                                    &err.to_string(),
+                                    26,
+                                )]),
                             );
                         }
                     }
@@ -818,6 +871,21 @@ async fn run_desktop_app_daemon(mut cfg: AppConfig, abort: AbortSignal) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn multilingual_stop_commands_cancel_at_enqueue() {
+        for input in ["急停", "取消", "STOP", "止めて", "중지"] {
+            let abort = AbortSignal::new();
+            let request = BarRequest::at_input(
+                CommandBarEvent::SubmitText(input.into()),
+                &abort,
+                &SteeringQueue::new(),
+            );
+            assert!(matches!(request.event, CommandBarEvent::Stop));
+            assert!(abort.is_aborted());
+        }
+        assert!(!is_stop_command("don't stop"));
+    }
 
     #[test]
     fn queued_desktop_commands_preserve_steering_and_cannot_rearm_after_stop() {

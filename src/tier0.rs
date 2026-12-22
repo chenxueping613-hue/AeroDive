@@ -1,4 +1,5 @@
 use crate::guard::AbortSignal;
+use crate::i18n as ui;
 use crate::input;
 use crate::types::Action;
 use crate::uia;
@@ -19,10 +20,29 @@ pub fn try_match_fast_lane(goal: &str) -> Option<Tier0Match> {
     if trimmed.is_empty() {
         return None;
     }
+    // Only normalize complete commands, never arbitrary window titles or URLs.
+    let trimmed = match trimmed {
+        "顯示桌面"|"デスクトップを表示"|"바탕 화면 표시"=>"show desktop",
+        "切換視窗"|"ウィンドウを切り替え"|"창 전환"=>"alt tab",
+        "重新整理"|"再読み込み"|"새로고침"=>"refresh",
+        "復原"|"元に戻す"|"실행 취소"=>"undo",
+        "儲存"|"保存する"|"저장"=>"save",
+        "全選"|"すべて選択"|"모두 선택"|"전체 선택"=>"select all",
+        "複製"|"拷貝"|"コピー"|"복사"=>"copy",
+        "貼上"|"貼り付け"|"붙여넣기"=>"paste",
+        "新增分頁"|"新しいタブ"|"새 탭"=>"new tab",
+        "關閉分頁"|"タブを閉じる"|"탭 닫기"=>"close tab",
+        "開啟記事本"|"打開記事本"|"メモ帳を開く"|"메모장 열기"=>"open notepad",
+        "開啟計算機"|"打開計算機"|"電卓を開く"|"계산기 열기"=>"open calculator",
+        "開啟瀏覽器"|"ブラウザを開く"|"브라우저 열기"=>"打开浏览器",
+        "開啟設定"|"設定を開く"|"설정 열기"=>"open settings",
+        "開啟檔案總管"|"エクスプローラーを開く"|"파일 탐색기 열기"=>"打开文件管理器",
+        _=>trimmed,
+    };
     let lower = trimmed.to_lowercase();
 
     // 复杂复合意图（含多步骤连接词）交给大模型规划，不强行截胡
-    let multi_step_markers = ["然后", "接着", "并且", "顺便", "帮我查", "帮我写", "搜索", "发送", "总结", " then ", " and "];
+    let multi_step_markers = ["然后", "接着", "并且", "顺便", "帮我查", "帮我写", "搜索", "发送", "总结", " then ", " and ", "然後","並且","接著","傳送","搜尋","してから","その後","そして","그다음","그리고"];
     if multi_step_markers.iter().any(|m| lower.contains(m)) {
         return None;
     }
@@ -30,14 +50,14 @@ pub fn try_match_fast_lane(goal: &str) -> Option<Tier0Match> {
     // 1. 直接打开 URL
     if lower.starts_with("http://") || lower.starts_with("https://") {
         return Some(Tier0Match {
-            description: format!("Tier-0 直接打开网址: {trimmed}"),
+            description: format!("Tier-0 URL: {trimmed}"),
             actions: vec![Action::Launch {
                 target: trimmed.to_string(),
                 args: vec![],
             }],
         });
     }
-    for prefix in ["打开网址", "打开网页", "打开", "open url ", "open "] {
+    for prefix in ["開啟網址","打開網址","開啟","打開","打开网址", "打开网页", "打开", "open url ", "open "] {
         if let Some(rest) = strip_prefix_ci(trimmed, prefix) {
             let r = rest.trim();
             if r.starts_with("http://") || r.starts_with("https://") || r.contains(".com") || r.contains(".cn") || r.contains(".org") {
@@ -47,7 +67,7 @@ pub fn try_match_fast_lane(goal: &str) -> Option<Tier0Match> {
                     format!("https://{r}")
                 };
                 return Some(Tier0Match {
-                    description: format!("Tier-0 直接打开网页: {url}"),
+                    description: format!("Tier-0 URL: {url}"),
                     actions: vec![Action::Launch {
                         target: url,
                         args: vec![],
@@ -88,10 +108,10 @@ pub fn try_match_fast_lane(goal: &str) -> Option<Tier0Match> {
         (&["打开任务管理器", "任务管理器", "task manager"], &["ctrl", "shift", "esc"], "打开任务管理器"),
         (&["打开截图", "系统截图", "screenshot tool"], &["win", "shift", "s"], "打开系统截图 (Win+Shift+S)"),
     ];
-    for (triggers, keys, desc) in shortcut_table {
+    for (triggers, keys, _desc) in shortcut_table {
         if triggers.iter().any(|t| lower == *t) {
             return Some(Tier0Match {
-                description: format!("Tier-0 快捷键: {desc}"),
+                description: format!("Tier-0: {}",keys.join("+")),
                 actions: vec![Action::Hotkey {
                     keys: keys.iter().map(|s| s.to_string()).collect(),
                 }],
@@ -100,12 +120,12 @@ pub fn try_match_fast_lane(goal: &str) -> Option<Tier0Match> {
     }
 
     // 3. 快速切换已有窗口
-    for prefix in ["切换到", "切到", "聚焦", "focus ", "switch to "] {
+    for prefix in ["切換到","切换到", "切到", "聚焦", "focus ", "switch to "] {
         if let Some(rest) = strip_prefix_ci(trimmed, prefix) {
             let title = rest.trim().trim_end_matches("窗口").trim();
             if !title.is_empty() && title.chars().count() <= 24 {
                 return Some(Tier0Match {
-                    description: format!("Tier-0 聚焦窗口: {title}"),
+                    description: format!("Tier-0: {title}"),
                     actions: vec![Action::FocusWindow {
                         title_contains: title.to_string(),
                     }],
@@ -115,7 +135,7 @@ pub fn try_match_fast_lane(goal: &str) -> Option<Tier0Match> {
     }
 
     // 4. 常见应用秒开（中文/英文别名映射）
-    for prefix in ["打开", "启动", "运行", "open ", "launch ", "start "] {
+    for prefix in ["打開","開啟","啟動","執行","打开", "启动", "运行", "open ", "launch ", "start "] {
         if let Some(rest) = strip_prefix_ci(trimmed, prefix) {
             let app = rest.trim().to_lowercase();
             #[cfg(target_os="macos")]
@@ -143,9 +163,9 @@ pub fn try_match_fast_lane(goal: &str) -> Option<Tier0Match> {
                 "vscode" | "vs code" | "code" => Some(("code", "VS Code")),
                 _ => None,
             };
-            if let Some((exe, label)) = mapped {
+            if let Some((exe, _label)) = mapped {
                 return Some(Tier0Match {
-                    description: format!("Tier-0 秒开应用: {label} ({exe})"),
+                    description: format!("Tier-0: {exe}"),
                     actions: vec![Action::Launch {
                         target: exe.to_string(),
                         args: vec![],
@@ -193,7 +213,7 @@ pub(crate) fn launch_target_checked(target:&str,args:&[String],_allow_shell:bool
         open.args(["-a",app]);
     }
     anyhow::ensure!(open.status()?.success(),"open failed");
-    Ok(format!("Opened {target}"))
+    Ok(format!("{}: {target}",ui::OPENED.get()))
 }
 #[cfg(windows)]
 pub(crate) fn launch_target_checked(target: &str, args: &[String], allow_shell: bool) -> Result<String> {
@@ -206,11 +226,11 @@ pub(crate) fn launch_target_checked(target: &str, args: &[String], allow_shell: 
     // URL 或 URI 协议（如 https://...?a=1&b=2、ms-settings:）直接交由 Win32 ShellExecuteW
     if t.starts_with("http://") || t.starts_with("https://") || t.ends_with(':') || t.contains("://") {
         shell_execute_open(t, None)?;
-        return Ok(format!("已通过原生 ShellExecuteW 打开: {t}"));
+        return Ok(format!("{}: {t}",ui::OPENED.get()));
     }
 
     match Command::new(t).args(args).spawn() {
-        Ok(_) => Ok(format!("已启动程序: {t}")),
+        Ok(_) => Ok(format!("{}: {t}",ui::OPENED.get())),
         Err(_) => {
             let param_str = if args.is_empty() {
                 None
@@ -218,7 +238,7 @@ pub(crate) fn launch_target_checked(target: &str, args: &[String], allow_shell: 
                 Some(join_windows_args(args))
             };
             shell_execute_open(t, param_str.as_deref())?;
-            Ok(format!("已通过原生 ShellExecuteW 启动: {t}"))
+            Ok(format!("{}: {t}",ui::OPENED.get()))
         }
     }
 }
@@ -421,13 +441,13 @@ pub(crate) fn execute_tier0_checked(
             Action::Launch { target, args } => notes.push(launch_target_checked(target, args, allow_shell)?),
             Action::Hotkey { keys } => {
                 input::send_hotkey(keys, abort)?;
-                notes.push(format!("已发送快捷键 {}", keys.join("+")));
+                notes.push(format!("{}: {}",ui::KEY_SENT.get(),keys.join("+")));
             }
             Action::FocusWindow { title_contains } => {
                 if let Some(w) = uia::focus_window_by_title_checked(title_contains, blocked)? {
-                    notes.push(format!("已切换至窗口: {}", w.title));
+                    notes.push(format!("{}: {}",ui::FOCUSED.get(),w.title));
                 } else {
-                    return Err(anyhow!("未找到标题包含 \"{title_contains}\" 的窗口"));
+                    return Err(anyhow!("{}: {title_contains}",ui::NO_WINDOW.get()));
                 }
             }
             _ => {}

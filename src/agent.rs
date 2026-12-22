@@ -1,3 +1,4 @@
+use crate::i18n as ui;
 use crate::capture::{hash_distance, ScreenCapturer};
 use crate::cdp;
 use crate::config::AppConfig;
@@ -496,17 +497,17 @@ impl AeroDiveAgent {
         match &result {
             Ok(rep) if rep.aborted => {
                 self.overlay
-                    .set_status(PillState::Aborted, final_mode, "已急停中止");
+                    .set_status(PillState::Aborted, final_mode, ui::ABORT.get());
             }
             Ok(rep) if rep.success => {
                 self.overlay.set_status(
                     PillState::Idle,
                     final_mode,
-                    format!("完成: {}", crate::types::truncate_str(&rep.summary, 28)),
+                    ui::DONE.render(&[&crate::types::truncate_str(&rep.summary,28)]),
                 );
             }
             _ => {
-                self.overlay.set_status(PillState::Idle, final_mode, "AeroDive 待命");
+                self.overlay.set_status(PillState::Idle, final_mode, ui::IDLE.get());
             }
         }
         result
@@ -693,7 +694,7 @@ impl AeroDiveAgent {
                 self.overlay.set_status(
                     PillState::Acting,
                     self.effective_mode(mode),
-                    format!("高速回放 Skill: {}", skill.name),
+                    ui::REPLAYING.render(&[&skill.name]),
                 );
                 let mut consumed_steering: Vec<String> = Vec::new();
                 match self
@@ -883,7 +884,7 @@ impl AeroDiveAgent {
             self.overlay.set_status(
                 PillState::Thinking,
                 cur_mode,
-                format!("Step {step_idx} · 感知屏幕与规划中 ({})", self.router.planner_summary()),
+                ui::PLAN.render(&[&step_idx,&self.router.planner_summary()]),
             );
 
             // D14: 感知阶段（含异步预抓与普通抓屏）全面监听实时纠偏队列：
@@ -2397,7 +2398,7 @@ impl AeroDiveAgent {
                 Action::ClickElement { element_id, .. } => {
                     if let Some(el) = snapshot.elements.iter().find(|e| e.id == *element_id) {
                         self.overlay
-                            .highlight(el.rect, format!("建议点击: [{}] {}", el.id, el.name), hi_ms.max(2500));
+                            .highlight(el.rect, format!("{} [{}] {}",ui::GUIDE.get(), el.id, el.name), hi_ms.max(2500));
                         format!("Guide 高亮元素 [{}] {}", el.id, el.name)
                     } else {
                         format!("Guide 跳过未知元素 #{element_id}")
@@ -2406,7 +2407,7 @@ impl AeroDiveAgent {
                 Action::ClickNorm { x, y, .. } => {
                     let (sx, sy) = dpi::norm_to_screen(*x, *y, snapshot.capture_rect);
                     self.overlay
-                        .highlight(Rect::new(sx - 24, sy - 24, 48, 48), "建议点击此处", hi_ms.max(2500));
+                        .highlight(Rect::new(sx - 24, sy - 24, 48, 48), ui::HERE.get(), hi_ms.max(2500));
                     format!("Guide 高亮坐标 ({sx},{sy})")
                 }
                 other => format!("Guide 模式仅展示建议，未实际执行: {other:?}"),
@@ -2482,7 +2483,7 @@ impl AeroDiveAgent {
                     .find(|e| e.id == *element_id)
                     .ok_or_else(|| anyhow!("UIA/OCR 列表中未找到元素编号 #{element_id}"))?;
                 self.overlay
-                    .highlight(el.rect, format!("点击 [{}] {}", el.id, el.name), hi_ms.min(900));
+                    .highlight(el.rect, format!("{} [{}] {}",ui::CLICK.get(), el.id, el.name), hi_ms.min(900));
 
                 // Background 模式：严格走 UIA COM 后台静默触发，失败时明确报错绝不偷偷动真鼠标！
                 if mode == RunMode::Background {
@@ -2514,7 +2515,7 @@ impl AeroDiveAgent {
                     .find(|e| e.id == *element_id)
                     .ok_or_else(|| anyhow!("UIA/OCR 列表中未找到元素编号 #{element_id}"))?;
                 self.overlay
-                    .highlight(el.rect, format!("写入 [{}] {}", el.id, el.name), hi_ms.min(900));
+                    .highlight(el.rect, format!("{} [{}] {}",ui::WRITE.get(), el.id, el.name), hi_ms.min(900));
 
                 // 优先尝试 UIA ValuePattern + PostMessageW 后台静默填字与回车，精确区分完全成功/部分成功/不支持
                 if mode == RunMode::Background || !press_enter {
@@ -2595,7 +2596,7 @@ impl AeroDiveAgent {
                 let (sx, sy) = dpi::norm_to_screen(*x, *y, snapshot.capture_rect);
                 self.overlay.highlight(
                     Rect::new(sx - 20, sy - 20, 40, 40),
-                    format!("点击 ({sx},{sy})"),
+                    format!("{} ({sx},{sy})",ui::CLICK.get()),
                     hi_ms.min(900),
                 );
                 input::click_at(sx, sy, *button, *double, move_ms, &self.abort)?;
@@ -2610,7 +2611,7 @@ impl AeroDiveAgent {
             } => {
                 self.overlay.highlight(
                     Rect::new(x - 20, y - 20, 40, 40),
-                    format!("点击 ({x},{y})"),
+                    format!("{} ({x},{y})",ui::CLICK.get()),
                     hi_ms.min(900),
                 );
                 input::click_at(*x, *y, *button, *double, move_ms, &self.abort)?;
@@ -2676,14 +2677,14 @@ impl AeroDiveAgent {
                     let (sx, sy) = dpi::norm_to_screen(nx, ny, snapshot.capture_rect);
                     self.overlay.highlight(
                         Rect::new(sx - 22, sy - 22, 44, 44),
-                        format!("S1定位: {target}"),
+                        format!("S1: {target}"),
                         hi_ms.min(900),
                     );
                     input::click_at(sx, sy, *button, *double, move_ms, &self.abort)?;
                     format!("System 1 定位 \"{target}\" -> ({sx},{sy}) 并已点击")
                 } else if let Some(el) = uia::fuzzy_find_element(&snapshot.elements, target) {
                     self.overlay
-                        .highlight(el.rect, format!("UIA匹配: {}", el.name), hi_ms.min(900));
+                        .highlight(el.rect, format!("UIA: {}", el.name), hi_ms.min(900));
                     let (cx, cy) = el.rect.center();
                     input::click_at(cx, cy, *button, *double, move_ms, &self.abort)?;
                     format!("UIA 匹配 \"{}\" -> ({cx},{cy}) 并已点击", el.name)
@@ -2839,15 +2840,27 @@ impl AeroDiveAgent {
             // （Approve 模式严格拦 Caution 与 High；Drive/Background 仅对 High 触发 need_confirm）
             return Ok(false);
         }
-        let detail = format!(
-            "风险等级: {:?}\n原因: {}\n动作详情: {}\n\n是否允许 AeroDive 执行此操作？",
-            risk,
-            reason,
-            serde_json::to_string(action).unwrap_or_default()
-        );
+        let level = match risk {
+            RiskLevel::High => ui::HIGH.get(),
+            RiskLevel::Caution => ui::CAUTION.get(),
+            RiskLevel::Safe => ui::SAFE.get(),
+        };
+        let explanation = match action {
+            Action::Shell{..} => ui::RISK_SHELL,
+            Action::CdpEval{..} => ui::RISK_JS,
+            Action::CdpNavigate{..}|Action::Launch{..} => ui::RISK_OPEN,
+            Action::Hotkey{..} => ui::RISK_KEY,
+            Action::TypeText{..}|Action::SetElementText{..} => ui::RISK_TYPE,
+            Action::ClickElement{..}|Action::ClickNorm{..}|Action::LocateAndClick{..} => ui::RISK_CLICK,
+            _=>ui::RISK_OTHER,
+        };
+        // Keep specific risk evidence (including the matched control) alongside translated guidance.
+        let evidence=if ui::current()==ui::Language::Hans {reason}
+            else {format!("{}\n{}",explanation.get(),reason)};
+        let detail=ui::CONFIRM.render(&[&level,&evidence,&serde_json::to_string(action)?]);
         // 放到阻塞线程池中弹出 MessageBoxW，绝不卡死 Tokio 工作线程（弹窗内部自动通过 RAII 守卫暂缓鼠标急停）
         let allowed = tokio::task::spawn_blocking(move || {
-            confirm_native_dialog("AeroDive 安全审批", &detail)
+            confirm_native_dialog(ui::REVIEW.get(), &detail)
         })
         .await
         .unwrap_or(false);

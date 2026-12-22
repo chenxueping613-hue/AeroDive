@@ -26,6 +26,8 @@ pub struct AppConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GeneralConfig {
+    #[serde(default = "auto_language")]
+    pub language: String,
     #[serde(default)]
     pub mode: RunMode,
     #[serde(default = "default_max_steps")]
@@ -63,9 +65,12 @@ pub struct GeneralConfig {
     pub max_api_calls_per_run: usize,
 }
 
+fn auto_language() -> String { "auto".into() }
+
 impl Default for GeneralConfig {
     fn default() -> Self {
         Self {
+            language: auto_language(),
             mode: RunMode::Approve,
             max_steps: default_max_steps(),
             enable_tier0: true,
@@ -661,7 +666,7 @@ fn default_voice_model() -> String {
     "whisper-1".to_string()
 }
 fn default_voice_lang() -> String {
-    "zh".to_string()
+    auto_language()
 }
 fn default_vad_rms() -> f32 {
     0.018

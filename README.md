@@ -1,8 +1,26 @@
-# AeroDive v0.4.0 开发预览
+# AeroDive v0.4.1 开发预览
+
+[English README](README_EN.md) · [MIT](LICENSE)
+
+## 五种界面语言
+
+默认在启动时跟随 Windows 显示语言或 macOS 首选语言，未匹配时使用英语。支持简体中文（zh-CN）、繁體中文（zh-TW）、English（en）、日本語（ja）、한국어（ko）。支持地区和文字标签，例如 zh-HK、zh-Hant、ja-JP。
+
+优先级从高到低为命令行 `--lang`、环境变量 `AERODIVE_LANG`、配置文件 `[general]` 下的 `language`。显式设置 `auto` 可恢复跟随系统。重启后生效。帮助页在读取配置文件前生成，可通过参数或环境变量指定语言。
+
+```powershell
+aerodive --lang en --help
+aerodive --lang zh-TW doctor
+aerodive --lang ja --mode guide app
+aerodive --lang ko skills list
+```
+
+语音的 `[voice].language = "auto"` 跟随界面，原配置中显式指定的语言继续有效。屏幕识别语言由 `[capture].ocr_lang` 独立控制。系统组件、底层诊断、审批原始证据、历史记录及配置注释可能保留原文。模型输出语言取决于后端。指挥条接受“停止”、“急停”、“stop”、“止めて”和“중지”等独立急停口令。
+
 
 AeroDive 是一个桌面 AI 助手，提供屏幕识别、后台控件操作、任务回放和 11 个 MCP 工具。采用 [MIT 许可证](LICENSE)。
 
-Windows 继续使用原生 Rust 后端。macOS 14+ 使用共享的 Rust 核心和 Swift 原生辅助程序，支持 Apple Silicon 与 Intel 两个构建目标。Mac 尚待 Xcode 构建和真机验收，暂不作为正式发布版。
+Windows 继续使用原生 Rust 后端。macOS 14+ 使用共享的 Rust 核心和 Swift 原生辅助程序，支持 Apple Silicon 与 Intel 两个构建目标。Mac 尚待真实桌面权限和交互验收，暂不作为正式发布版。
 
 - [macOS 构建、权限与验收](MACOS.md)
 - Windows 沿用原有构建指令和配置。MCP 使用同一组 11 个工具。
@@ -63,7 +81,7 @@ Windows 继续使用原生 Rust 后端。macOS 14+ 使用共享的 Rust 核心�
 先安装 Rust stable 和 rustup。首次使用建议选择 Guide 模式。配置云端模型后，屏幕内容可能发往所选服务。请先关闭敏感窗口，不要提交配置文件、截图、Skill 或任务回放。
 
 ```powershell
-git clone https://github.com/chenxueping613-hue/AeroDive.git
+git clone --branch v0.4.1 https://github.com/chenxueping613-hue/AeroDive.git
 cd AeroDive
 rustup target add x86_64-pc-windows-gnullvm x86_64-pc-windows-gnu
 cargo build --release --locked

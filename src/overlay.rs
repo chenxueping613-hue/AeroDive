@@ -1,4 +1,5 @@
 use crate::types::{Rect, RunMode};
+use crate::i18n as ui;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -42,7 +43,7 @@ pub struct NativeOverlay {
 impl NativeOverlay {
     pub fn start(enabled: bool, initial_mode: RunMode) -> Self {
         let shared = Arc::new(Mutex::new(OverlayShared {
-            status_text: "AeroDive 就绪 · 双击 Esc / 动鼠标随时急停".to_string(),
+            status_text: ui::READY.get().to_string(),
             mode: initial_mode,
             state: PillState::Idle,
             highlight: None,
@@ -115,7 +116,7 @@ impl NativeOverlay {
         #[cfg(target_os="macos")]
         if let Ok(g)=self.shared.lock(){
             let mark=g.highlight.as_ref().map(|h|serde_json::json!({"rect":h.rect,"label":h.label,"ms":h.expires_at.saturating_duration_since(Instant::now()).as_millis()}));
-            crate::macos::overlay(serde_json::json!({"text":format!("{:?} · {}",g.mode,g.status_text),"mark":mark}));
+            crate::macos::overlay(serde_json::json!({"text":format!("{} · {}",ui::mode(g.mode),g.status_text),"mark":mark}));
         }
         #[cfg(windows)]
         if let Ok(guard) = self.hwnd.lock() {
@@ -155,7 +156,7 @@ pub fn confirm_native_dialog(title: &str, message: &str) -> bool {
     }
 
     #[cfg(target_os="macos")]
-    crate::macos::call("confirm",serde_json::json!({"title":title,"message":message})).unwrap_or(false)
+    crate::macos::call("confirm",serde_json::json!({"title":title,"message":message,"allow":ui::ALLOW.get(),"cancel":ui::CANCEL.get()})).unwrap_or(false)
 }
 
 /// 解析配置中的全局热键字符串（如 "Alt+Space" / "Ctrl+Shift+Space" / "Ctrl+Alt+D" / "Win+F9"）
@@ -266,7 +267,7 @@ pub fn spawn_interactive_command_bar_with_handler(
             });
     }
     #[cfg(target_os="macos")]
-    crate::macos::events("bar",serde_json::json!({"hotkey":hotkey_spec}),move |event|{
+    crate::macos::events("bar",serde_json::json!({"hotkey":hotkey_spec,"labels":[ui::RUN.get(),ui::VOICE.get(),ui::MODE.get(),ui::STOP.get(),ui::QUIT.get()]}),move |event|{
         use CommandBarEvent::*;
         match event.as_str(){
             "show"=>crate::guard::push_mouse_abort_pause(),
@@ -455,7 +456,7 @@ fn run_win32_command_bar(hotkey_spec: &str) -> anyhow::Result<()> {
         let bar_h = 46;
         let bx = (screen_w - bar_w) / 2;
         let by = 56;
-        let title: Vec<u16> = "AeroDive 指挥条".encode_utf16().chain(std::iter::once(0)).collect();
+        let title: Vec<u16> = ui::TITLE.get().encode_utf16().chain(std::iter::once(0)).collect();
 
         let bar = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
@@ -500,11 +501,11 @@ fn run_win32_command_bar(hotkey_spec: &str) -> anyhow::Result<()> {
 
         let btn_cls: Vec<u16> = "BUTTON".encode_utf16().chain(std::iter::once(0)).collect();
         let buttons = [
-            ("执行", 412, 56, ID_BTN_SEND),
-            ("语音", 474, 56, ID_BTN_VOICE),
-            ("模式", 536, 56, ID_BTN_MODE),
-            ("急停", 598, 54, ID_BTN_STOP),
-            ("退出", 658, 54, ID_BTN_QUIT),
+            (ui::RUN.get(), 412, 56, ID_BTN_SEND),
+            (ui::VOICE.get(), 474, 56, ID_BTN_VOICE),
+            (ui::MODE.get(), 536, 56, ID_BTN_MODE),
+            (ui::STOP.get(), 598, 54, ID_BTN_STOP),
+            (ui::QUIT.get(), 658, 54, ID_BTN_QUIT),
         ];
         for (label, x, w, id) in buttons {
             let lbl: Vec<u16> = label.encode_utf16().chain(std::iter::once(0)).collect();
@@ -727,7 +728,7 @@ fn run_win32_overlay_loop(
                     let _ = DeleteObject(pill_pen);
 
                     SetTextColor(hdc, COLORREF(0x00F5F7FA));
-                    let line = format!("[{}] {}", st.mode.to_string().to_uppercase(), st.status_text);
+                    let line = format!("[{}] {}", ui::mode(st.mode), st.status_text);
                     let mut text_u16: Vec<u16> = line.encode_utf16().collect();
                     let mut text_rect = RECT {
                         left: px + 34,

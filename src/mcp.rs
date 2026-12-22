@@ -1,3 +1,4 @@
+use crate::i18n as ui;
 use crate::agent::{ActionOutcomeKind, AeroDiveAgent, SteeringQueue};
 use crate::cdp;
 use crate::config::AppConfig;
@@ -360,7 +361,7 @@ async fn write_tool_result(
             "jsonrpc": "2.0",
             "id": id_val,
             "result": {
-                "content": [{ "type": "text", "text": format!("错误: {err}") }],
+                "content": [{ "type": "text", "text": ui::error_message(&err.to_string()) }],
                 "isError": true
             }
         }),
@@ -384,25 +385,25 @@ fn try_handle_lock_free_tool(
         "desktop_stop" => {
             tracker.on_global_stop(abort);
             overlay.clear_highlight();
-            Some(Ok(json!([{ "type": "text", "text": "已毫秒级触发急停信号" }])))
+            Some(Ok(json!([{ "type": "text", "text": ui::ABORT.get() }])))
         }
         "desktop_steer" => Some((|| {
             let inst = args["instruction"]
                 .as_str()
                 .ok_or_else(|| anyhow::anyhow!("缺少 instruction 参数"))?;
             steering.push(inst);
-            Ok(json!([{ "type": "text", "text": format!("已实时注入纠偏指令: {inst}") }]))
+            Ok(json!([{ "type": "text", "text": ui::STEERED.render(&[&inst]) }]))
         })()),
         "desktop_highlight" => {
             let x = args["x"].as_i64().unwrap_or(100) as i32;
             let y = args["y"].as_i64().unwrap_or(100) as i32;
             let w = args["width"].as_i64().unwrap_or(120) as i32;
             let h = args["height"].as_i64().unwrap_or(48) as i32;
-            let label = args["label"].as_str().unwrap_or("AeroDive 指引");
+            let label = args["label"].as_str().unwrap_or(ui::GUIDED.get());
             let dur = args["duration_ms"].as_u64().unwrap_or(2500);
             overlay.highlight(Rect::new(x, y, w, h), label, dur);
             Some(Ok(
-                json!([{ "type": "text", "text": format!("已高亮区域 ({x},{y},{w}x{h}): {label}") }]),
+                json!([{ "type": "text", "text": format!("{} ({x},{y},{w}x{h}): {label}",ui::MARK.get()) }]),
             ))
         }
         "desktop_windows" => Some((|| {
@@ -445,7 +446,7 @@ fn try_handle_lock_free_tool(
                     ));
                 }
                 input::set_clipboard_text(text)?;
-                Ok(json!([{ "type": "text", "text": "已写入系统剪贴板" }]))
+                Ok(json!([{ "type": "text", "text": ui::COPIED.get() }]))
             } else {
                 // 隐私盾保护：若当前屏幕存在敏感窗口（密码管理器/网银/.env 等），禁止通过 MCP 读取剪贴板外传
                 let geom = crate::dpi::get_screen_geometry();
@@ -472,7 +473,7 @@ fn tool_definitions() -> Value {
     json!([
         {
             "name": "desktop_inspect",
-            "description": "使用 原生截图 + UIA/Accessibility + OCR 实时感知当前桌面，返回前景窗口、可交互元素编号清单，以及可选带 Set-of-Mark (SoM) 编号标注的屏幕截图。",
+            "description": ui::MCP_INSPECT.get(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -482,19 +483,19 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "desktop_act",
-            "description": "执行单个或一批桌面宏动作（click_element / set_element_text / click_norm / type_text / hotkey / scroll / drag_norm / launch / focus_window / highlight 等），内置安全护栏、动态快照刷新与 RAII 急停保护。",
+            "description": ui::MCP_ACT.get(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "actions": {
                         "type": "array",
-                        "description": "AeroDive Action JSON 数组",
+                        "description": "AeroDive Action JSON[]",
                         "items": { "type": "object" }
                     },
                     "mode": {
                         "type": "string",
                         "enum": ["drive", "background", "approve", "guide"],
-                        "description": "可选覆写本次调用模式（不修改全局默认模式）；省略则沿用 aerodive.toml 配置"
+                        "description": ui::MCP_OVERRIDE.get()
                     }
                 },
                 "required": ["actions"]
@@ -502,7 +503,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "desktop_run_goal",
-            "description": "下发高层自然语言目标，由 AeroDive 自动走 Tier-0 快轨、Skill 回放或多模态大脑闭环完成整个桌面任务；运行期间可并发调用 desktop_steer 或 desktop_stop。",
+            "description": ui::MCP_GOAL.get(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -510,7 +511,7 @@ fn tool_definitions() -> Value {
                     "mode": {
                         "type": "string",
                         "enum": ["drive", "background", "approve", "guide"],
-                        "description": "可选仅对本次任务生效的运行模式（绝不篡改全局默认模式）"
+                        "description": ui::MCP_OVERRIDE.get()
                     }
                 },
                 "required": ["goal"]
@@ -518,7 +519,7 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "desktop_highlight",
-            "description": "在真实桌面上绘制半透明荧光高亮框与中文指引气泡（支持多显示器与负坐标副屏），绝不操作键鼠。",
+            "description": ui::MCP_MARK.get(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -534,37 +535,37 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "desktop_windows",
-            "description": "列出隐私过滤后的可见 桌面窗口，或按标题关键字切换聚焦指定窗口（Background/Guide 模式禁止 focus_title）。",
+            "description": ui::MCP_WINDOWS.get(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "focus_title": { "type": "string", "description": "若提供则立即切换到包含此关键字的窗口（Background/Guide 模式下被拒绝）" },
+                    "focus_title": { "type": "string", "description": ui::MCP_FOCUS.get() },
                     "mode": {
                         "type": "string",
                         "enum": ["drive", "background", "approve", "guide"],
-                        "description": "可选覆写本次调用模式；省略则沿用配置默认模式"
+                        "description": ui::MCP_OVERRIDE.get()
                     }
                 }
             }
         },
         {
             "name": "desktop_clipboard",
-            "description": "读取或写入 系统剪贴板文本。",
+            "description": ui::MCP_CLIP.get(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "set_text": { "type": "string", "description": "若提供则写入剪贴板；省略则读取当前剪贴板内容" },
+                    "set_text": { "type": "string", "description": ui::MCP_SET.get() },
                     "mode": {
                         "type": "string",
                         "enum": ["drive", "background", "approve", "guide"],
-                        "description": "可选覆写本次调用模式；省略则沿用配置默认模式"
+                        "description": ui::MCP_OVERRIDE.get()
                     }
                 }
             }
         },
         {
             "name": "desktop_shell",
-            "description": "降维执行 PowerShell（Windows）或 zsh（macOS） 命令查询或处理本地任务（受 allow_shell 与高危风控护栏约束）。",
+            "description": ui::MCP_SHELL.get(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -575,12 +576,12 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "desktop_stop",
-            "description": "立即零阻塞触发全局毫秒级急停信号并清除屏幕高亮（可在 desktop_run_goal 运行期间实时调用）。",
+            "description": ui::MCP_STOP.get(),
             "inputSchema": { "type": "object", "properties": {} }
         },
         {
             "name": "skill_manage",
-            "description": "列出已沉淀的 UIA 锚点 Skill，或指定名称高速回放 Skill。",
+            "description": ui::HELP_SKILLS.get(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -591,22 +592,22 @@ fn tool_definitions() -> Value {
         },
         {
             "name": "desktop_cdp",
-            "description": "浏览器 CDP 降维控制：支持 list(列标签页) / navigate(0.2s直跳URL，受审批护栏约束) / dom(一键抽取页面DOM) / eval(无头仅允许固定只读属性或简单算术)。严格遵守 aerodive.toml 的 cdp_port（为 0 时需显式传 port 才启用）。",
+            "description": ui::MCP_CDP.get(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "action": { "type": "string", "enum": ["list", "navigate", "dom", "eval"], "default": "list" },
                     "url": { "type": "string" },
                     "expression": { "type": "string" },
-                    "target_id": { "type": "string", "description": "可选：指定多标签页中的目标 id（来自 action=list）" },
-                    "url_contains": { "type": "string", "description": "可选：按 URL 或标题子串精准选择目标标签页" },
-                    "port": { "type": "integer", "description": "可选覆盖 cdp_port；未提供时严格沿用配置中的 cdp_port" }
+                    "target_id": { "type": "string", "description": "Target ID (action=list)" },
+                    "url_contains": { "type": "string", "description": ui::MCP_MATCH.get() },
+                    "port": { "type": "integer", "description": ui::MCP_OVERRIDE.get() }
                 }
             }
         },
         {
             "name": "desktop_steer",
-            "description": "向当前正在运行的 AeroDive 任务零阻塞实时注入一条纠偏指令（Mid-flight Steering）。",
+            "description": ui::MCP_STEER.get(),
             "inputSchema": {
                 "type": "object",
                 "properties": {
