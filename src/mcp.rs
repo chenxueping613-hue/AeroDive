@@ -385,7 +385,7 @@ fn try_handle_lock_free_tool(
         "desktop_stop" => {
             tracker.on_global_stop(abort);
             overlay.clear_highlight();
-            Some(Ok(json!([{ "type": "text", "text": ui::ABORT.get() }])))
+            Some(Ok(json!([{ "type": "text", "text": ui::STOP_ACK.get() }])))
         }
         "desktop_steer" => Some((|| {
             let inst = args["instruction"]
@@ -399,11 +399,11 @@ fn try_handle_lock_free_tool(
             let y = args["y"].as_i64().unwrap_or(100) as i32;
             let w = args["width"].as_i64().unwrap_or(120) as i32;
             let h = args["height"].as_i64().unwrap_or(48) as i32;
-            let label = args["label"].as_str().unwrap_or(ui::GUIDED.get());
+            let label = args["label"].as_str().unwrap_or(ui::MARK.get());
             let dur = args["duration_ms"].as_u64().unwrap_or(2500);
             overlay.highlight(Rect::new(x, y, w, h), label, dur);
             Some(Ok(
-                json!([{ "type": "text", "text": format!("{} ({x},{y},{w}x{h}): {label}",ui::MARK.get()) }]),
+                json!([{ "type": "text", "text": format!("{} ({x},{y},{w}x{h}): {label}",ui::MARK_ACK.get()) }]),
             ))
         }
         "desktop_windows" => Some((|| {

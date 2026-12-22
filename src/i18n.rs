@@ -116,6 +116,16 @@ impl Language {
         ][self as usize]
     }
 }
+#[cfg(windows)]
+pub fn windows_font() -> &'static str {
+    match current() {
+        Hans => "Microsoft YaHei UI",
+        Hant => "Microsoft JhengHei UI",
+        English => "Segoe UI",
+        Japanese => "Yu Gothic UI",
+        Korean => "Malgun Gothic",
+    }
+}
 pub fn mode(value: crate::types::RunMode) -> &'static str {
     use crate::types::RunMode::*;
     match value {
@@ -160,6 +170,9 @@ include!("messages.rs");
 
 /// Preserve original diagnostics for clients that rely on the technical detail.
 pub fn error_message(raw: &str) -> String {
+    if current() == Hans {
+        return format!("错误: {raw}");
+    }
     let heading = if raw.contains("隐私盾") {
         PRIVACY
     } else if raw.contains("API 预算") {

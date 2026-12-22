@@ -473,7 +473,7 @@ fn run_win32_command_bar(hotkey_spec: &str) -> anyhow::Result<()> {
             None,
         )?;
 
-        let font_face: Vec<u16> = "Microsoft YaHei UI"
+        let font_face: Vec<u16> = ui::windows_font()
             .encode_utf16()
             .chain(std::iter::once(0))
             .collect();
@@ -602,7 +602,7 @@ fn run_win32_overlay_loop(
     // 仅创建并缓存一次 UI 字体，避免每次重绘反复创建/销毁
     unsafe {
         if CACHED_UI_FONT.load(Ordering::SeqCst) == 0 {
-            let font_face: Vec<u16> = "Microsoft YaHei UI"
+            let font_face: Vec<u16> = ui::windows_font()
                 .encode_utf16()
                 .chain(std::iter::once(0))
                 .collect();

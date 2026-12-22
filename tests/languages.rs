@@ -96,3 +96,35 @@ fn sensitive_buttons_remain_high_risk_regardless_of_ui_language() {
         assert!(match_high_risk_label(label).is_some(), "{label}");
     }
 }
+
+#[test]
+fn mcp_steering_ack_keeps_legacy_text_and_user_input() {
+    use std::{io::Write, process::Stdio};
+    // No desktop actions. The control request only adds to this process's queue.
+    for (tag, prefix) in [
+        ("zh-CN", "已实时注入纠偏指令: "),
+        ("zh-TW", "已更新指令："),
+        ("en", "Updated instruction: "),
+        ("ja", "指示を更新："),
+        ("ko", "지시 변경: "),
+    ] {
+        let mut process = Command::new(env!("CARGO_BIN_EXE_aerodive"))
+            .args(["--lang", tag, "--no-overlay", "--mode", "guide", "mcp"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let instruction = "한글 / 保存 / {}";
+        let call = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"desktop_steer","arguments":{"instruction":instruction}}});
+        writeln!(process.stdin.take().unwrap(), "{call}").unwrap();
+        let output = process.wait_with_output().unwrap();
+        assert!(output.status.success(), "{:?}", output.stderr);
+        let response: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(
+            response["result"]["content"][0]["text"],
+            format!("{prefix}{instruction}")
+        );
+        assert_eq!(response["result"]["isError"], false);
+    }
+}

@@ -24,6 +24,15 @@ def require(ok, label):
     print("PASS", label)
 
 require(native("selftest") == "ok", "key mapping and geometry")
+preferred = native("languages_ui")
+require(isinstance(preferred, list) and all(isinstance(tag, str) for tag in preferred),
+        "macOS preferred language bridge")
+for tag, title in [("zh-CN", "指挥条"), ("zh-TW", "指令列"), ("en", "command bar"),
+                   ("ja", "コマンドバー"), ("ko", "명령 모음")]:
+    help_text = subprocess.check_output([binary / "aerodive", "--lang", tag, "--help"],
+                                        timeout=15).decode("utf-8")
+    require(title in help_text, "bundled CLI " + tag)
+
 if not args.headless:
     permissions = native("permissions")
     for name in ("screen", "accessibility", "input"):
