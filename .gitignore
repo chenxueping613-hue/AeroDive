@@ -1,0 +1,8 @@
+/target/
+/dist/
+/runs/
+/skills/
+/aerodive.toml
+.env
+.env.*
+.DS_Store

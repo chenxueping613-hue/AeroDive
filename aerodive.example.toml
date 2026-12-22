@@ -1,0 +1,162 @@
+# AeroDive 配置文件示例
+# 复制为 aerodive.toml（或运行 `aerodive init`）后填入对应 API Key 即可使用。
+# 环境变量支持：OPENAI_API_KEY / GEMINI_API_KEY / DASHSCOPE_API_KEY / DEEPSEEK_API_KEY /
+# ZHIPU_API_KEY / MOONSHOT_API_KEY / ARK_API_KEY / SILICONFLOW_API_KEY / OPENROUTER_API_KEY / XAI_API_KEY / AERODIVE_API_KEY
+
+[general]
+# 运行模式:
+#   "drive"      -> 全自动执行，仅高危拦截
+#   "background" -> 严格后台静默模式：仅使用 UIA COM/CDP/非抢焦点操作，不支持时明确报错绝不偷动物理鼠标
+#   "approve"    -> 每步/高危弹窗确认（MCP 无头模式下不会自动放行需确认动作）
+#   "guide"      -> 只读荧光标注指路，不碰键鼠
+mode = "approve"
+# 单次目标最大步数
+max_steps = 25
+# 开启 Tier-0 本地极速快轨（开应用、切窗口、快捷键、URL 等 <20ms 零 Token 直执行）
+enable_tier0 = true
+# 开启 Skill 记忆缓存与自动回放
+enable_skills = true
+# Skill 存储目录
+skills_dir = "skills"
+# 开启宏动作批处理（每轮最多执行连续动作数）
+max_batch_actions = 6
+# 开启操作期间异步预抓下一帧
+async_prefetch = true
+# 是否允许降维调用 PowerShell（默认 false 更安全；确有需要再显式开启）
+# 关闭时也拒绝通过 Launch 或 Tier-0 启动已知解释器和脚本。远程共享路径始终拒绝。
+allow_shell = false
+# 可选 Chrome/Edge 远程调试端口（默认 0 关闭；运行 `aerodive launch-browser` 后设为 9222 开启浏览器 CDP 降维控制）
+cdp_port = 0
+# 开启可视化审计轨迹落盘并自动生成离线 HTML 电影级回放页 (runs/<时间>/replay.html)
+enable_trace = true
+runs_dir = "runs"
+# 自定义持久用户规则（告别每次重复交代，例如："操作微信前先问我；改表格不覆盖公式"）
+custom_instructions = ""
+# 可选外部规则文件路径（如 "rules.txt"），会与 custom_instructions 自动合并
+# custom_instructions_file = "rules.txt"
+# 单次任务最长运行秒数硬熔断（防卡死或意外烧额度，0 = 不限）
+max_run_secs = 180
+# 单次任务最大 API 调用次数硬熔断（0 = 不限）
+max_api_calls_per_run = 30
+
+[capture]
+# 优先使用 DXGI Desktop Duplication，不可用时自动无缝回退 GDI
+prefer_dxgi = true
+# 发给视觉模型的最大宽度（按比例缩放，推荐 1280 兼顾清晰度与低延迟）
+max_image_width = 1280
+# JPEG 压缩质量 (1-100)
+jpeg_quality = 75
+# 是否在截图上绘制 Set-of-Mark (SoM) 编号框（强烈建议开启，大幅提升点击精度）
+draw_som = true
+# UIA + OCR 融合后最大输出元素数
+max_uia_elements = 100
+# Windows 原生 WinRT 离线中文 OCR 兜底策略（零模型下载、零显存，专克抖音/微信/自绘界面）:
+#   "auto"   -> UIA 控件少于 ocr_fallback_threshold 时自动启动 WinRT OCR 补齐
+#   "always" -> 始终执行 UIA + WinRT OCR 双重融合
+#   "off"    -> 关闭 OCR
+ocr_mode = "auto"
+ocr_fallback_threshold = 8
+ocr_lang = "auto"
+# 发给模型的压缩 JPEG 是否将前景窗口之外的旁边窗口/任务栏隐私遮黑（默认 true 防侧漏，归一化坐标保持整屏一致）
+mask_background_windows = true
+
+[safety]
+# 物理鼠标移动超过多少像素立即急停（底层 Hook 自动区分真实鼠标与 AI 注入，不会误停）
+mouse_abort_threshold_px = 42
+# 是否开启双击 Esc 毫秒级急停
+double_esc_abort = true
+# 连续多少步画面无变化或动作完全重复后自动中止防死循环
+loop_guard_limit = 3
+# 每步动作后鼠标平滑移动耗时（毫秒，0 = 瞬移最快，80 = 清晰可见轨迹）
+mouse_move_ms = 55
+# 隐私盾敏感窗口黑名单：前景或同屏分屏可见窗口（标题/类名）命中时禁止截屏上传云端大模型
+blocked_windows = ["1password", "bitwarden", "keepass", "lastpass", "dashlane", "用户帐户控制", "windows 安全", "网银", "支付宝", "alipay", "wechat pay", ".env", "id_rsa"]
+# 是否对全本地模型（ollama/lmstudio/vllm）也启用隐私盾（默认 false，仅保护云端出境）
+privacy_shield_local_too = false
+# 点击/启动软件后智能等待画面变化稳定的最大毫秒数（防抓半白屏误判重复点击）
+settle_wait_max_ms = 650
+# 默认 false：所有文本优先走 UIA ValuePattern 或纯 SendInput Unicode 分块直输（零共享剪贴板竞态、绝不碰用户剪贴板）；
+# 仅遇到极少数拒收 KEYEVENTF_UNICODE 的老旧客户端时再设为 true 启用带序列号锁保护的剪贴板粘贴
+prefer_clipboard_paste = false
+# 启用 prefer_clipboard_paste 后，等待目标应用吸收 Ctrl+V 再还原原剪贴板的毫秒数（卡顿/Electron 应用建议 200~300）
+clipboard_restore_delay_ms = 240
+# 高风控聊天/办公软件节流保护名单（放缓连贯点击节奏，防微信等触发异常登出）
+slow_apps = ["微信", "wechat", "企业微信", "钉钉", "飞书"]
+slow_app_delay_ms = 380
+
+# ========== 主规划大脑（Planner / System 2，不支持 Anthropic，其他任意模型均可）==========
+[planner]
+# 厂商环境密钥只匹配对应内置 HTTPS 来源。自定义代理请显式配置 api_key。
+# AERODIVE_API_KEY 只用于官方 OpenAI，本地回环模型可配置 LOCAL_LLM_API_KEY。
+# 预置后端:
+#   "openai" | "gemini" | "openrouter" | "deepseek" | "qwen" (阿里云百炼) | "zhipu" (智谱GLM) |
+#   "kimi" | "doubao" (火山方舟/UI-TARS) | "siliconflow" | "xai" | "groq" | "mistral" |
+#   "ollama" | "lmstudio" | "vllm" | "sglang" | "llamacpp" | "custom" (任意 OpenAI 兼容接口)
+provider = "openai"
+# 模型名示例:
+#   openai:      "gpt-4o" / "gpt-4.1" / "gpt-5"
+#   gemini:      "gemini-2.5-flash" / "gemini-2.5-pro"
+#   qwen:        "qwen-vl-max" / "qwen3-vl-plus"
+#   zhipu:       "glm-4.5v" / "glm-4v-plus"
+#   doubao:      "doubao-1-5-ui-tars-250428" / "doubao-1.5-vision-pro"
+#   deepseek:    "deepseek-chat" (纯文本模型会自动降级为精准 UIA 控件树操控)
+#   openrouter:  "google/gemini-2.5-flash" / "qwen/qwen2.5-vl-72b-instruct"
+#   ollama:      "qwen2.5vl:7b" / "qwen3-vl:4b"
+model = "gpt-4o"
+# 自定义 Base URL（留空使用对应 provider 默认地址；中转站直接填 https://你的域名/v1）
+base_url = ""
+# API Key（建议留空，改为设置对应环境变量，或直接填在这里）
+api_key = ""
+temperature = 0.1
+max_tokens = 1500
+timeout_secs = 45
+
+# ========== 可选：多模型自动 Failover 备线（主模型 429 限流或超时秒切，严禁 Anthropic）==========
+# [[planner_fallback]]
+# provider = "gemini"
+# model = "gemini-2.5-flash"
+# api_key = ""
+#
+# [[planner_fallback]]
+# provider = "ollama"
+# model = "qwen2.5vl:7b"
+# base_url = "http://127.0.0.1:11434"
+
+# ========== 可选：快定位小模型（Grounding / System 1）==========
+# 当界面无 UIA 控件（如自绘软件/Canvas/游戏），主大脑输出语义描述后可交给轻量专用定位模型精确算坐标
+[grounding]
+enabled = false
+provider = "ollama"
+model = "qwen2.5vl:7b"
+base_url = "http://127.0.0.1:11434"
+api_key = ""
+timeout_secs = 20
+
+# ========== 语音配置（Voice / ASR / 实时全双工）==========
+[voice]
+# 自定义或本地转写可用本段 api_key 或 AERODIVE_VOICE_API_KEY，不继承 OPENAI_API_KEY。
+# 模式:
+#   "local_http"      -> 对接本地离线 SenseVoice / sherpa-onnx / whisper.cpp HTTP 服务（中文推荐，延迟极低）
+#   "openai_whisper"  -> 调用 OpenAI 兼容 /v1/audio/transcriptions 接口
+#   "gemini_live"     -> 直连 Google Gemini Live API 双向 WebSocket 实时音视频流
+#   "openai_realtime" -> 直连 OpenAI Realtime API 双向 WebSocket 实时音频流
+mode = "local_http"
+# 本地 ASR 服务地址（兼容 /v1/audio/transcriptions 或 /asr multipart 上传）
+endpoint = "http://127.0.0.1:8080/v1/audio/transcriptions"
+model = "whisper-1"
+language = "zh"
+api_key = ""
+# VAD 动态语音检测参数
+vad_rms_threshold = 0.018
+vad_silence_ms = 900
+vad_min_speech_ms = 350
+# Gemini Live / OpenAI Realtime 模型名
+live_model = "gemini-2.5-flash-native-audio-preview-09-2025"
+
+[overlay]
+# 是否启用 Windows 原生透明顶置悬浮胶囊与荧光标注层
+enabled = true
+# 标注高亮停留时长（毫秒）
+highlight_duration_ms = 1800
+# 唤醒热键说明（内置 Alt+Space 唤醒输入/语音）
+hotkey = "Alt+Space"

@@ -1,0 +1,21 @@
+#[cfg(target_os="macos")]
+pub mod macos;
+pub mod agent;
+pub mod capture;
+pub mod cdp;
+pub mod config;
+pub mod doctor;
+pub mod dpi;
+pub mod guard;
+pub mod input;
+pub mod mcp;
+pub mod ocr;
+pub mod overlay;
+pub mod providers;
+pub mod skill;
+pub mod som;
+pub mod tier0;
+pub mod trace;
+pub mod types;
+pub mod uia;
+pub mod voice;
