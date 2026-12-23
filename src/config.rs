@@ -3,6 +3,24 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+fn loopback(url: &reqwest::Url) -> bool {
+    let host = url.host_str().unwrap_or_default();
+    host == "localhost"
+        || host.trim_matches(['[', ']']).parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
+// Never echo the URL here. Custom endpoints may contain credentials or query tokens.
+pub(crate) fn checked_endpoint(raw: &str, field: &str) -> Result<reqwest::Url> {
+    let url = reqwest::Url::parse(raw)
+        .map_err(|_| anyhow::anyhow!("{field}: invalid endpoint URL"))?;
+    anyhow::ensure!(
+        url.scheme() == "https" || (url.scheme() == "http" && loopback(&url)),
+        "{field}: HTTPS required for remote endpoints. HTTP is limited to loopback."
+    );
+    Ok(url)
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AppConfig {
     #[serde(default)]
@@ -281,10 +299,7 @@ impl ModelEndpointConfig {
         let Ok(url) = reqwest::Url::parse(&raw) else {
             return false;
         };
-        matches!(
-            url.host_str().map(|h| h.to_ascii_lowercase()).as_deref(),
-            Some("127.0.0.1" | "localhost" | "::1" | "[::1]")
-        )
+        loopback(&url)
     }
 
     pub fn resolved_base_url(&self) -> String {
@@ -492,6 +507,19 @@ impl AppConfig {
             &format!("{} {}", self.voice.model, self.voice.live_model),
             &self.voice.endpoint,
         )?;
+        checked_endpoint(&self.planner.resolved_base_url(), "planner.base_url")?;
+        for fb in &self.planner_fallback {
+            checked_endpoint(&fb.resolved_base_url(), "planner_fallback.base_url")?;
+        }
+        if self.grounding.enabled {
+            checked_endpoint(&self.grounding.as_endpoint().resolved_base_url(), "grounding.base_url")?;
+        }
+        if !self.voice.endpoint.trim().is_empty()
+            && matches!(self.voice.mode.trim().to_ascii_lowercase().as_str(),
+                "local_http" | "whisper" | "openai_whisper")
+        {
+            checked_endpoint(self.voice.endpoint.trim(), "voice.endpoint")?;
+        }
         Ok(())
     }
 
@@ -690,6 +718,52 @@ fn default_hotkey() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transport_policy_for_all_routes() {
+        for url in ["http://localhost:8080", "http://127.0.0.2", "http://[::1]", "https://asr.invalid"] {
+            checked_endpoint(url, "test").unwrap();
+        }
+        for url in ["http://localhost.invalid", "http://localhost@remote.invalid", "http://192.168.1.2",
+                    "http://[::]", "http://[fd00::1]", "ftp://localhost", "bad"] {
+            assert!(checked_endpoint(url, "test").is_err());
+        }
+        let mut cfg = AppConfig::default();
+        cfg.validate_policy().unwrap();
+        cfg.planner.base_url = "http://remote.invalid".into();
+        assert!(cfg.validate_policy().is_err());
+        cfg.planner_fallback.push(cfg.planner.clone());
+        cfg.planner.base_url.clear();
+        assert!(cfg.validate_policy().is_err());
+        cfg.planner_fallback.clear();
+        cfg.grounding.enabled = true;
+        cfg.grounding.base_url = "http://remote.invalid".into();
+        assert!(cfg.validate_policy().is_err());
+        cfg.grounding.enabled = false;
+        cfg.voice.endpoint = "http://remote.invalid".into();
+        for mode in ["local_http", "whisper", "openai_whisper"] {
+            cfg.voice.mode = mode.into();
+            assert!(cfg.validate_policy().is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn direct_model_calls_enforce_https() {
+        use crate::providers::{gemini, ollama, openai};
+        let ep = ModelEndpointConfig {
+            base_url: "http://remote.invalid".into(),
+            api_key: "dummy".into(),
+            ..Default::default()
+        };
+        for result in [
+            openai::chat_vision(&ep, "", "", &[]).await,
+            ollama::chat_vision(&ep, "", "", &[]).await,
+            gemini::generate_vision(&ep, "", "", &[]).await,
+        ] {
+            assert!(result.unwrap_err().to_string().contains("HTTPS required"));
+        }
+    }
+
 
     #[test]
     fn model_environment_keys_are_bound_to_the_provider_and_its_origin() {

@@ -30,6 +30,7 @@ pub async fn chat_vision_with_budget(
 ) -> Result<String> {
     let base = cfg.resolved_base_url();
     let url = format!("{base}/chat/completions");
+    let request = super::endpoint_post(&url, "base_url")?;
     let b64 = base64::engine::general_purpose::STANDARD.encode(jpeg_bytes);
     let data_url = format!("data:image/jpeg;base64,{b64}");
 
@@ -58,10 +59,9 @@ pub async fn chat_vision_with_budget(
         ]
     });
 
-    let client = crate::providers::shared_http_client();
     let timeout = Duration::from_secs(cfg.timeout_secs.max(10));
 
-    let mut req = client.post(&url).timeout(timeout).json(&body);
+    let mut req = request.timeout(timeout).json(&body);
     if let Some(key) = cfg.resolved_api_key() {
         req = req.bearer_auth(key);
     }
@@ -104,7 +104,6 @@ pub async fn chat_vision_with_budget(
                 cfg.model
             );
             return chat_text_fallback(
-                client,
                 cfg,
                 &url,
                 timeout,
@@ -121,7 +120,6 @@ pub async fn chat_vision_with_budget(
 }
 
 async fn chat_text_fallback(
-    client: &reqwest::Client,
     cfg: &ModelEndpointConfig,
     url: &str,
     timeout: Duration,
@@ -144,7 +142,7 @@ async fn chat_text_fallback(
             }
         ]
     });
-    let mut req = client.post(url).timeout(timeout).json(&body);
+    let mut req = super::endpoint_post(url, "base_url")?.timeout(timeout).json(&body);
     if let Some(key) = cfg.resolved_api_key() {
         req = req.bearer_auth(key);
     }

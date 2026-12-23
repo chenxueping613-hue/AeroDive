@@ -77,6 +77,28 @@ impl ApiBudget {
 
 static SHARED_HTTP_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 
+pub(crate) fn endpoint_post(raw: &str, field: &str) -> Result<reqwest::RequestBuilder> {
+    let url = crate::config::checked_endpoint(raw, field)?;
+    if url.scheme() == "https" {
+        return Ok(shared_http_client().post(url));
+    }
+    // Keep loopback traffic local even with HTTP_PROXY configured.
+    static LOCAL: OnceLock<reqwest::Client> = OnceLock::new();
+    let client = LOCAL.get_or_init(|| {
+        reqwest::Client::builder()
+            .no_proxy()
+            .resolve_to_addrs("localhost", &[
+                ([127, 0, 0, 1], 0).into(),
+                (std::net::Ipv6Addr::LOCALHOST, 0).into(),
+            ])
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .expect("loopback HTTP client")
+    });
+    Ok(client.post(url))
+}
+
+
 /// 全局复用的长生命周期 HTTP 客户端（保持连接池、HTTP/2 与 SChannel TLS 会话复用，避免每次请求重握手）
 /// D11: 显式禁用 HTTP 自动重定向（Policy::none），既杜绝 307/308 静默触发第 2 次 POST 突破 API 预算，
 /// 也防止携带 Bearer / x-goog-api-key 密钥的模型请求被跳转到非预期目标地址（模型接口需配置最终 URL）。

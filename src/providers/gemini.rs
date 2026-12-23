@@ -30,6 +30,7 @@ pub async fn generate_vision_with_budget(
     let base = cfg.resolved_base_url();
     // 通过 x-goog-api-key 请求头传密钥，彻底避免 API Key 出现在 URL 查询串中泄露到日志/代理
     let url = format!("{base}/models/{}:generateContent", cfg.model);
+    let request = super::endpoint_post(&url, "base_url")?;
     let b64 = base64::engine::general_purpose::STANDARD.encode(jpeg_bytes);
 
     let body = json!({
@@ -60,9 +61,7 @@ pub async fn generate_vision_with_budget(
     if let Some(b) = budget {
         b.consume_or_err("Gemini 视觉 HTTP ")?;
     }
-    let client = crate::providers::shared_http_client();
-    let resp = client
-        .post(&url)
+    let resp = request
         .header("x-goog-api-key", &api_key)
         .timeout(Duration::from_secs(cfg.timeout_secs.max(10)))
         .json(&body)

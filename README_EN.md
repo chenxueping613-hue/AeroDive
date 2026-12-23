@@ -117,8 +117,10 @@ The server speaks JSON-RPC over stdio. Start with `desktop_inspect`. Other tools
 
 ## Privacy and limits
 
+- Use HTTPS for remote model and speech endpoints, including LAN servers. Only localhost, 127.0.0.0/8 and [::1] allow HTTP. This applies even without API keys.
+
 - A cloud planner can receive screen images and element text. Review `blocked_windows` and `mask_background_windows`. Set `privacy_shield_local_too` if the same restrictions should apply to local planners. Close sensitive windows before testing.
-- Trace files under `runs/` can include screenshots and task history. Keep these, `skills/`, credentials and local configuration private. Set `enable_trace = false` to disable replay recording.
+- Tracing is enabled by default. Trace files under `runs/` can include screenshots and task history. Keep these, `skills/`, credentials and local configuration private. Set `enable_trace = false` to disable replay recording.
 - Shell access and browser debugging are off by default. Only enable them in a trusted environment. Keep `prefer_clipboard_paste = false` to avoid races with other clipboard writers.
 - The example limits a run to 180 seconds and 30 model calls. Adjust `max_run_secs` and `max_api_calls_per_run` to suit your setup.
 

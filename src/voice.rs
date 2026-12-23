@@ -264,6 +264,7 @@ async fn transcribe_whisper_compatible(cfg: &VoiceConfig, wav_bytes: &[u8]) -> R
         trimmed_ep.to_string()
     };
 
+    let request = crate::providers::endpoint_post(&endpoint, "voice.endpoint")?;
     let file_part = reqwest::multipart::Part::bytes(wav_bytes.to_vec())
         .file_name("speech.wav")
         .mime_str("audio/wav")?;
@@ -276,9 +277,7 @@ async fn transcribe_whisper_compatible(cfg: &VoiceConfig, wav_bytes: &[u8]) -> R
         form = form.text("language", language.to_owned());
     }
 
-    let client = crate::providers::shared_http_client();
-    let mut req = client
-        .post(&endpoint)
+    let mut req = request
         .timeout(Duration::from_secs(25))
         .multipart(form);
     if let Some(key) = configured_key(&cfg.api_key, asr_key_envs(&cfg.mode, &endpoint)) {
@@ -382,6 +381,21 @@ pub fn encode_wav_16k(pcm: &[i16]) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn reject_plaintext_audio_even_without_key() {
+        for key in ["", "dummy"] {
+            let cfg = VoiceConfig {
+                endpoint: "http://asr.invalid/transcribe?token=redacted".into(),
+                api_key: key.into(),
+                ..Default::default()
+            };
+            let err = transcribe_whisper_compatible(&cfg, b"mock").await.unwrap_err().to_string();
+            assert!(err.contains("voice.endpoint: HTTPS"));
+            assert!(!err.contains("redacted"));
+        }
+    }
+
 
     #[test]
     fn asr_openai_key_requires_official_origin_and_whisper_mode() {

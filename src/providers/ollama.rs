@@ -24,6 +24,7 @@ pub async fn chat_vision_with_budget(
 ) -> Result<String> {
     let base = cfg.resolved_base_url();
     let url = format!("{base}/api/chat");
+    let request = super::endpoint_post(&url, "base_url")?;
     let b64 = base64::engine::general_purpose::STANDARD.encode(jpeg_bytes);
 
     let body = json!({
@@ -50,9 +51,7 @@ pub async fn chat_vision_with_budget(
     if let Some(b) = budget {
         b.consume_or_err("Ollama 视觉 HTTP ")?;
     }
-    let client = crate::providers::shared_http_client();
-    let resp = client
-        .post(&url)
+    let resp = request
         .timeout(Duration::from_secs(cfg.timeout_secs.max(15)))
         .json(&body)
         .send()
