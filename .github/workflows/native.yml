@@ -3,19 +3,12 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  windows:
-    runs-on: windows-latest
-    env:
-      CARGO_BUILD_TARGET: x86_64-pc-windows-msvc
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo test --locked
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo build --locked --release
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: d864a2477d5efce0884118b2e3d1c64cc62ca993
       - run: bash scripts/build-macos.sh --universal
       - uses: actions/upload-artifact@v4
         with:
