@@ -342,7 +342,7 @@ async fn run_cli() -> Result<()> {
         Commands::Chat => {
             let overlay = NativeOverlay::start(cfg.overlay.enabled, cfg.general.mode);
             let mut agent = AeroDiveAgent::new(cfg, abort, overlay, true);
-            println!("=== AeroDive v0.4.1 · {} ===", ui::HELP_CHAT.get());
+            println!("=== AeroDive v0.4.2 · {} ===", ui::HELP_CHAT.get());
             println!(
                 "{}: {} | {}: {} | OCR: {} | {}: Esc ×2",
                 ui::HELP_MODEL.get(),

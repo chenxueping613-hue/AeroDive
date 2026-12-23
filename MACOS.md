@@ -1,4 +1,4 @@
-# AeroDive 0.4.1 macOS 开发预览
+# AeroDive 0.4.2 macOS 开发预览
 
 目标为 macOS 14 或更高版本。当前在 Windows 上已对 arm64 与 x86_64 的 Rust 代码做交叉类型检查。构建与无桌面检查由 GitHub Actions 验证。真实用户授权和桌面交互仍需 Mac 实机验收。
 

@@ -256,7 +256,7 @@ fn render_replay_html(report: &RunReport, frames: &[FrameMeta]) -> String {
 <body>
 <header>
   <div>
-    <h1>AeroDive v0.4.1 {replay_label} · {goal}</h1>
+    <h1>AeroDive v0.4.2 {replay_label} · {goal}</h1>
     <div class="sub">{time_label}: {total_ms} ms · {steps}: {step_count} · Tier-0: {tier0} · {summary_label}: {summary}</div>
   </div>
   <span class="badge">{badge_text}</span>

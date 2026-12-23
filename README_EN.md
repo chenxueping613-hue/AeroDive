@@ -1,4 +1,4 @@
-# AeroDive 0.4.1
+# AeroDive 0.4.2
 
 [简体中文](README.md) · [MIT license](LICENSE) · [Example configuration](aerodive.example.toml)
 
@@ -49,7 +49,7 @@ Voice `auto` follows the interface. Explicit voice language codes remain in effe
 Install Rust stable with rustup, Git and the Windows build prerequisites for your Rust toolchain. The checkout defaults to x64 Windows gnullvm. The build script also uses import libraries from the GNU toolchain.
 
 ```powershell
-git clone --branch v0.4.1 https://github.com/chenxueping613-hue/AeroDive.git
+git clone --branch v0.4.2 https://github.com/chenxueping613-hue/AeroDive.git
 cd AeroDive
 rustup target add x86_64-pc-windows-gnullvm x86_64-pc-windows-gnu
 cargo build --release --locked

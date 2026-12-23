@@ -1,4 +1,4 @@
-# AeroDive v0.4.1 开发预览
+# AeroDive v0.4.2 开发预览
 
 [English README](README_EN.md) · [MIT](LICENSE)
 
@@ -81,7 +81,7 @@ Windows 继续使用原生 Rust 后端。macOS 14+ 使用共享的 Rust 核心�
 先安装 Rust stable 和 rustup。首次使用建议选择 Guide 模式。配置云端模型后，屏幕内容可能发往所选服务。请先关闭敏感窗口，不要提交配置文件、截图、Skill 或任务回放。
 
 ```powershell
-git clone --branch v0.4.1 https://github.com/chenxueping613-hue/AeroDive.git
+git clone --branch v0.4.2 https://github.com/chenxueping613-hue/AeroDive.git
 cd AeroDive
 rustup target add x86_64-pc-windows-gnullvm x86_64-pc-windows-gnu
 cargo build --release --locked
